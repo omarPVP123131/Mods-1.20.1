@@ -11,7 +11,7 @@ Convenciones completas: [`docs/CONVENCIONES.md`](docs/CONVENCIONES.md).
 
 | Mod | Carpeta | Workflow | Estado |
 |---|---|---|---|
-| Ars Nouveau (1.21.1) | [`mods/ars-nouveau/`](mods/ars-nouveau/) | `build-ars-nouveau.yml` | Parche 001: fuera el API de LambDynamicLights embebido (crash `ResolutionException` con runtimes de dynamic lights). Compilación en CI en curso. |
+| Ars Nouveau (1.21.1) | [`mods/ars-nouveau/`](mods/ars-nouveau/) | `build-ars-nouveau.yml` | ✅ Compila en CI y el jar ya no embebe el API (`ResolutionException` resuelto a nivel de empaquetado). Falta: prueba de arranque en instancia aislada. |
 
 ## Cómo funciona cada workflow
 
