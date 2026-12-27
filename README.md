@@ -1,30 +1,26 @@
-# CI de prueba — Ars × Sable Dynamic Lights (1.21.1)
+# Mods — pruebas y parches desacoplados (CI)
 
-Repo de pruebas aislado. **No es un modpack**: aquí solo se compila y se verifica
-el parche de Ars Nouveau que deja de empaquetar el API de LambDynamicLights
-(el duplicado de módulo que crashea junto a Sodium/Lamb Dynamic Lights).
+Mono-repo de **pruebas aisladas** por mod: cada mod tiene su carpeta, sus
+parches y su propio workflow de GitHub Actions, sin dependencias entre sí.
+Aquí **no** vive ningún pack jugable; los jars resultantes se prueban siempre
+en instancias aparte, con backup.
 
-## Qué hace el workflow `build-ars.yml`
+Convenciones completas: [`docs/CONVENCIONES.md`](docs/CONVENCIONES.md).
 
-1. Clona `baileyholl/Ars-Nouveau@main` (1.21.1, NeoForge).
-2. Aplica `patch/ars-1.21.1-lights-sable.patch`:
-   - fuera el `jarJar` de `lambdynamiclights-api` (queda `compileOnly`),
-   - API de compilación 4.5.1 → 4.8.12,
-   - dependencias opcionales en `neoforge.mods.toml`,
-   - `LightManager` sin tipos del API (bandera `ldlLoaded`) y adaptador
-     `LdlFadeLightBehavior`.
-3. Compila con `./gradlew build` (Java 21) en el runner de GitHub.
-4. Verifica que el jar resultante **no** contiene `lambdynamiclights-api`.
-5. Sube el jar como artifact descargable de la corrida.
+## Mods
 
-## Después de que compile
+| Mod | Carpeta | Workflow | Estado |
+|---|---|---|---|
+| Ars Nouveau (1.21.1) | [`mods/ars-nouveau/`](mods/ars-nouveau/) | `build-ars-nouveau.yml` | Parche 001: fuera el API de LambDynamicLights embebido (crash `ResolutionException` con runtimes de dynamic lights). Compilación en CI en curso. |
 
-El jar del artifact se prueba en una instancia **aparte** del juego (nunca sobre
-el pack real de 195 mods): NeoForge 1.21.1 + Create + Sable + fr0nick
-Sable Dynamic Lights + LambDynamicLights + el Ars del artifact. Si ahí también
-hay que probar convivencia con Iron's Spells 3.16.3, se agrega como paso extra.
+## Cómo funciona cada workflow
 
-## Archivos
+1. Clona el upstream del mod fijado por commit (`mods/<mod>/upstream.txt`).
+2. Aplica los parches de `mods/<mod>/patch/` en orden.
+3. Compila con Gradle (Java 21).
+4. Verifica el jar con `scripts/verify-jar.py`.
+5. Sube el jar como artifact de la corrida (pestaña Actions → corrida → Artifacts).
 
-- `patch/ars-1.21.1-lights-sable.patch` — parche contra Ars `main`.
-- `.github/workflows/build-ars.yml` — compilación + verificación en CI.
+Los workflows solo se disparan con cambios en la carpeta de su mod
+(o a mano con `workflow_dispatch`), así que agregar mods nuevos no rompe
+los que ya funcionan. Ver [`docs/CONVENCIONES.md`](docs/CONVENCIONES.md).

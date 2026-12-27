@@ -1,0 +1,6 @@
+# Salidas de compilación — los jars viven solo como artifacts de CI
+build/
+.gradle/
+run/
+*.jar
+.DS_Store

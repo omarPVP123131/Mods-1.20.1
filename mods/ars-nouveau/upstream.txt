@@ -1,0 +1,6 @@
+repo=baileyholl/Ars-Nouveau
+ref=main
+commit=84a6e191db56b97c152712c501f430c969afbdd0
+minecraft=1.21.1
+java=21
+loader=NeoForge

@@ -1,0 +1,84 @@
+# Workflow INDEPENDIENTE del mod ars-nouveau.
+# Regla del repo (docs/CONVENCIONES.md): un mod = un workflow, sin dependencias
+# cruzadas entre workflows. Este job solo se dispara con cambios de su carpeta.
+name: build · ars-nouveau
+
+on:
+  push:
+    paths:
+      - 'mods/ars-nouveau/**'
+      - '.github/workflows/build-ars-nouveau.yml'
+      - 'scripts/verify-jar.py'
+  workflow_dispatch:
+
+concurrency:
+  group: build-ars-nouveau
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MOD_DIR: mods/ars-nouveau
+  WORK_DIR: build/src-ars-nouveau
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout de este repo (parches + scripts)
+        uses: actions/checkout@v4
+
+      - name: Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache de Gradle (prefijo propio de este mod)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-ars-nouveau-${{ hashFiles('mods/ars-nouveau/upstream.txt', 'mods/ars-nouveau/patch/*.patch') }}
+          restore-keys: |
+            gradle-ars-nouveau-
+
+      - name: Clonar upstream fijado y aplicar parches en orden
+        run: |
+          set -euo pipefail
+          REPO=$(grep '^repo=' "$MOD_DIR/upstream.txt" | cut -d= -f2)
+          REF=$(grep '^ref=' "$MOD_DIR/upstream.txt" | cut -d= -f2)
+          COMMIT=$(grep '^commit=' "$MOD_DIR/upstream.txt" | cut -d= -f2)
+          echo "upstream: $REPO @ $REF ($COMMIT)"
+          git clone --depth 1 --branch "$REF" "https://github.com/$REPO.git" "$WORK_DIR"
+          git -C "$WORK_DIR" fetch --depth 1 origin "$COMMIT"
+          git -C "$WORK_DIR" checkout --detach "$COMMIT"
+          shopt -s nullglob
+          patches=("$MOD_DIR"/patch/*.patch)
+          echo "parches a aplicar: ${#patches[@]}"
+          for p in "${patches[@]}"; do
+            echo "aplicando $p"
+            git -C "$WORK_DIR" apply "$GITHUB_WORKSPACE/$p"
+          done
+
+      - name: Compilar (Gradle)
+        working-directory: ${{ env.WORK_DIR }}
+        run: ./gradlew build --console=plain
+
+      - name: Verificar que el jar NO embebe lambdynamiclights-api
+        run: |
+          python3 scripts/verify-jar.py \
+            --jar-dir "$WORK_DIR/build/libs" \
+            --forbid-entry-substring lambdynamiclights-api \
+            --forbid-metadata-artifact lambdynamiclights-api
+
+      - name: Subir jar como artifact de esta corrida
+        uses: actions/upload-artifact@v4
+        with:
+          name: ars-nouveau-parcheado
+          path: ${{ env.WORK_DIR }}/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
