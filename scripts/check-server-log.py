@@ -3,12 +3,12 @@
 
 Uso: python3 scripts/check-server-log.py --log server-test/server.log
 
-Criterio (pensado para combos con mods de cliente en un servidor headless):
+Criterio:
 - FAIL si aparece ResolutionException (bug de módulos duplicados: el objetivo
-  de estas pruebas).
-- PASS si el arranque supera la carga de mods: marcador 'Done (',
-  'Reloading ResourceManager' o 'Starting minecraft server version'.
-- FAIL en cualquier otro caso (con el tail del log en el resumen).
+  de estas pruebas), aunque el log tenga otros marcadores.
+- PASS si el servidor llegó a 'Done (' (arrancó completo con el combo).
+- FAIL en cualquier otro caso (con el tail del log en el resumen y en
+  anotaciones ::error::).
 
 Escribe un resumen en $GITHUB_STEP_SUMMARY si está definido.
 """
@@ -47,8 +47,9 @@ def main() -> int:
     resolution_hits = [l for l in lines if "ResolutionException" in l]
     split_hits = [l for l in lines if "export package dev.lambdaurora" in l]
 
-    markers = ["Done (", "Reloading ResourceManager", "Starting minecraft server version"]
-    found_marker = next((m for m in markers if m in text), None)
+    markers = ["Reloading ResourceManager", "Starting minecraft server version"]
+    found_early = next((m for m in markers if m in text), None)
+    done = "Done (" in text
 
     if resolution_hits or split_hits:
         verdict = "FAIL — resolución de módulos (ResolutionException)"
@@ -60,19 +61,15 @@ def main() -> int:
         for l in clip(resolution_hits + split_hits, 5):
             err(f"ResolutionException/split package: {l}")
         code = 1
-    elif found_marker:
-        verdict = f"PASS — el arranque superó la carga de mods (marcador: {found_marker})"
-        summary.append(f"### ✅ PASS — arranque OK (marcador: `{found_marker}`)")
-        if "Done (" not in text:
-            summary.append(
-                "La resolución de módulos y la carga pasaron, pero el servidor "
-                "dedicado no llegó a `Done` (normal si hay mods de cliente en el "
-                "combo). Revisa el log completo en el artifact `ars-nouveau-server-log`."
-            )
+    elif done:
+        verdict = "PASS — el servidor llegó a Done con el combo completo"
+        summary.append("### ✅ PASS — servidor listo (Done) con el combo completo")
         code = 0
     else:
-        verdict = "FAIL — sin marcadores de arranque"
-        summary.append("### ❌ FAIL — sin marcadores de arranque")
+        verdict = "FAIL — el servidor no llegó a Done"
+        summary.append("### ❌ FAIL — el servidor no llegó a Done")
+        if found_early:
+            summary.append(f"Marcador temprano presente: `{found_early}` (la resolución de módulos pasó, pero el arranque no terminó).")
         summary.append("Últimas líneas del log:")
         summary.append("```")
         summary.extend(lines[-60:])

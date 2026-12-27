@@ -44,9 +44,9 @@ geckolib 4.7.5.1 —ISS exige ≥4.7.5.1— y playeranimator 2.0.4) + el Ars
 parcheado del artifact del job `build`.
 
 Veredicto con `scripts/check-server-log.py`: **FAIL** si el log trae
-`ResolutionException` (el crash original); **PASS** si el arranque supera la
-carga de mods (`Reloading ResourceManager` / `Starting minecraft server` /
-`Done`). El log completo queda como artifact `ars-nouveau-server-log`.
+`ResolutionException` (el crash original) o si el servidor no llega a
+`Done`; **PASS** si el servidor dedicado arrancó completo (`Done`) con el
+combo. El log completo queda como artifact `ars-nouveau-server-log`.
 
 Nota: es un servidor *dedicated*; los mods de cliente (dynamic lights) se
 incluyen para ejercitar la resolución de módulos, que es donde ocurría el

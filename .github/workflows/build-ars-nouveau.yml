@@ -165,8 +165,8 @@ jobs:
             if grep -q "ResolutionException" server.log; then
               echo "ResolutionException detectada en el log"; break
             fi
-            if grep -qE "Done \(|Reloading ResourceManager|Starting minecraft server version" server.log; then
-              echo "marcador de arranque detectado"; break
+            if grep -q "Done (" server.log; then
+              echo "servidor listo (Done) detectado"; break
             fi
             if ! kill -0 "$PID" 2>/dev/null; then
               echo "el servidor terminó por sí solo"; break
