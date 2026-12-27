@@ -24,7 +24,7 @@ public final class RadioTowersConfig {
     public static final ModConfigSpec.DoubleValue EMERGENCY_FREQUENCY;
     public static final ModConfigSpec.BooleanValue ALLOW_YOUTUBE;
     public static final ModConfigSpec.BooleanValue ALLOW_AUTO_DOWNLOAD_TOOLS;
-    public static final ModConfigSpec.StringValue AUDIO_SOURCE_MODE;
+    public static final ModConfigSpec.ConfigValue<String> AUDIO_SOURCE_MODE;
     public static final ModConfigSpec.BooleanValue ALLOW_STREAMS;
 
     static {
