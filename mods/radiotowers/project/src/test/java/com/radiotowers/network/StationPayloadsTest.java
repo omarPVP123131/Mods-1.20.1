@@ -28,6 +28,10 @@ class StationPayloadsTest {
                 1714.5,
                 1,
                 true,
+                true,
+                "yt-dlp no pudo obtener el audio",
+                42,
+                212,
                 true
         );
 
