@@ -11,7 +11,7 @@ Convenciones completas: [`docs/CONVENCIONES.md`](docs/CONVENCIONES.md).
 
 | Mod | Carpeta | Workflow | Estado |
 |---|---|---|---|
-| Ars Nouveau (1.21.1) | [`mods/ars-nouveau/`](mods/ars-nouveau/) | `build-ars-nouveau.yml` (jobs build → smoke-server) | ✅ Compila en CI, el jar ya no embebe el API y el job `smoke-server` levanta un servidor dedicado hasta `Done` con las versiones fijadas del pack ([corrida 52094291597](https://github.com/omarPVP123131/Mods-1.20.1/actions/runs/52094291597)). Queda pendiente solo la luz en cliente (instancia aislada local). |
+| Ars Nouveau (1.21.1) | [`mods/ars-nouveau/`](mods/ars-nouveau/) | `build-ars-nouveau.yml` (jobs build → smoke-server) | ✅ Compila en CI, el jar ya no embebe el API y el smoke test en matriz (`con-ldl` / `sin-ldl`) levanta el servidor dedicado hasta `Done` en ambas variantes ([corrida 52095365019](https://github.com/omarPVP123131/Mods-1.20.1/actions/runs/52095365019)). Queda pendiente solo la luz en cliente (instancia aislada local). |
 
 ## Cómo funciona cada workflow
 
