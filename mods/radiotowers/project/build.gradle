@@ -57,6 +57,14 @@ neoForge {
     }
 }
 
+// Minecraft 1.21.1 fija httpclient con {strictly 4.5.13} y LavaPlayer pide 4.5.14:
+// sin esto la resolucion de dependencias falla. 4.5.13 es la que trae el propio juego.
+configurations.configureEach {
+    resolutionStrategy {
+        force 'org.apache.httpcomponents:httpclient:4.5.13'
+    }
+}
+
 dependencies {
     compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
     compileOnly "org.jcraft:jorbis:0.0.17"
