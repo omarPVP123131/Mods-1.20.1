@@ -1,7 +1,7 @@
-# Workflow INDEPENDIENTE del mod ars-nouveau.
-# Regla del repo (docs/CONVENCIONES.md): un mod = un workflow, sin dependencias
-# cruzadas entre workflows. Este job solo se dispara con cambios de su carpeta.
-name: build · ars-nouveau
+# Workflow del mod ars-nouveau: jobs build -> smoke-server encadenados DENTRO
+# de este mismo mod. Desacoplamiento (docs/CONVENCIONES.md): ningún otro mod
+# depende de este workflow ni viceversa; cada mod tiene el suyo.
+name: ci · ars-nouveau
 
 on:
   push:
@@ -9,10 +9,11 @@ on:
       - 'mods/ars-nouveau/**'
       - '.github/workflows/build-ars-nouveau.yml'
       - 'scripts/verify-jar.py'
+      - 'scripts/check-server-log.py'
   workflow_dispatch:
 
 concurrency:
-  group: build-ars-nouveau
+  group: ci-ars-nouveau
   cancel-in-progress: false
 
 permissions:
@@ -81,4 +82,115 @@ jobs:
           name: ars-nouveau-parcheado
           path: ${{ env.WORK_DIR }}/build/libs/*.jar
           if-no-files-found: error
+          retention-days: 14
+
+  smoke-server:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: smoke-ars-nouveau
+      cancel-in-progress: false
+    steps:
+      - name: Checkout de este repo (lista de descargas + scripts)
+        uses: actions/checkout@v4
+
+      - name: Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache de jars fijados del smoke test
+        uses: actions/cache@v4
+        with:
+          path: server-test/mods
+          key: mods-ars-smoke-${{ hashFiles('mods/ars-nouveau/test-server/downloads.txt') }}
+          restore-keys: |
+            mods-ars-smoke-
+
+      - name: Bajar el Ars parcheado del job build (misma corrida)
+        uses: actions/download-artifact@v4
+        with:
+          name: ars-nouveau-parcheado
+          path: build/ars-artifact
+
+      - name: Instalar servidor NeoForge 21.1.247
+        working-directory: server-test
+        run: |
+          set -euo pipefail
+          curl -sfL -o neoforge-installer.jar \
+            https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.247/neoforge-21.1.247-installer.jar
+          java -jar neoforge-installer.jar --install-server .
+          echo "eula=true" > eula.txt
+          printf -- "-Xms512M\n-Xmx3G\n" > user_jvm_args.txt
+          mkdir -p mods
+          test -f run.sh
+
+      - name: Descargar mods fijados y colocar el Ars parcheado
+        run: |
+          set -euo pipefail
+          mkdir -p server-test/mods
+          grep -vE '^[[:space:]]*(#|$)' "$MOD_DIR/test-server/downloads.txt" | while read -r url; do
+            base="$(basename "$url")"
+            # rutas con %2B: el nombre en disco debe ser el real del jar
+            base="$(printf '%s' "$base" | sed 's/%2B/+/g; s/%2b/+/g')"
+            if [ ! -f "server-test/mods/$base" ]; then
+              echo "bajando $base"
+              curl -sfL -o "server-test/mods/$base" "$url"
+            fi
+          done
+          rm -f server-test/mods/ars_nouveau-*.jar
+          for j in build/ars-artifact/ars_nouveau-*.jar; do
+            case "$j" in
+              *sources*) echo "saltando sources: $j" ;;
+              *) echo "instalando Ars parcheado: $j"; cp "$j" server-test/mods/ ;;
+            esac
+          done
+          ls -la server-test/mods
+
+      - name: Arrancar servidor dedicado (headless, con timeout y watchdog de log)
+        working-directory: server-test
+        run: |
+          set -u
+          mkfifo stdin.fifo
+          exec 3<>stdin.fifo
+          timeout 600 bash run.sh nogui < stdin.fifo > server.log 2>&1 &
+          PID=$!
+          START=$(date +%s)
+          while true; do
+            if grep -q "ResolutionException" server.log; then
+              echo "ResolutionException detectada en el log"; break
+            fi
+            if grep -qE "Done \(|Reloading ResourceManager|Starting minecraft server version" server.log; then
+              echo "marcador de arranque detectado"; break
+            fi
+            if ! kill -0 "$PID" 2>/dev/null; then
+              echo "el servidor terminó por sí solo"; break
+            fi
+            if [ $(( $(date +%s) - START )) -gt 540 ]; then
+              echo "watchdog: timeout de 540s alcanzado"; break
+            fi
+            sleep 5
+          done
+          echo "stop" >&3 || true
+          sleep 10
+          kill "$PID" 2>/dev/null || true
+          sleep 2
+          kill -9 "$PID" 2>/dev/null || true
+          wait "$PID" 2>/dev/null
+          echo "--- últimas 80 líneas de server.log ---"
+          tail -n 80 server.log || true
+
+      - name: Veredicto según el log del servidor
+        if: always()
+        run: python3 scripts/check-server-log.py --log server-test/server.log
+
+      - name: Subir el log del servidor como artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ars-nouveau-server-log
+          path: server-test/server.log
+          if-no-files-found: warn
           retention-days: 14

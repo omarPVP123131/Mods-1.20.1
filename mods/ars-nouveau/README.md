@@ -32,3 +32,22 @@ Actualizar el pin = commit explícito en este repo.
    `lambdynamiclights-api` ni declararlo en `META-INF/jarjar/metadata.json`.
 4. Artifact: `ars-nouveau-parcheado` (jar listo para probar en una instancia
    aislada, nunca sobre packs reales sin backup).
+
+## Smoke test de arranque (`smoke-server` en el mismo workflow)
+
+Después del build, el job `smoke-server` levanta un servidor dedicado
+headless en el runner con las **versiones fijadas del pack real**
+(`test-server/downloads.txt`): NeoForge 21.1.247 + Create 6.0.10 + Sable 1.2.2 +
+Create Aeronautics bundled 1.2.1 + Sable Dynamic Lights 2.0.1 (fr0nick) +
+LambDynamicLights 4.8.12 + Iron's Spells 3.16.3 (+ irons_lib, curios 9.3.1,
+geckolib 4.7.5.1 —ISS exige ≥4.7.5.1— y playeranimator 2.0.4) + el Ars
+parcheado del artifact del job `build`.
+
+Veredicto con `scripts/check-server-log.py`: **FAIL** si el log trae
+`ResolutionException` (el crash original); **PASS** si el arranque supera la
+carga de mods (`Reloading ResourceManager` / `Starting minecraft server` /
+`Done`). El log completo queda como artifact `ars-nouveau-server-log`.
+
+Nota: es un servidor *dedicated*; los mods de cliente (dynamic lights) se
+incluyen para ejercitar la resolución de módulos, que es donde ocurría el
+crash. La luz en pantalla solo se valida en cliente (instancia aislada local).

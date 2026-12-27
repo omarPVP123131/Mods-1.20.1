@@ -30,9 +30,12 @@ Este repo probará varios mods. Para que ninguno se estorbe con otro:
    - `concurrency.group` propio.
    - Caché de Gradle propia (prefijo `gradle-<mod-id>-`).
    - Artifact propio (`<mod-id>-<descripción>`).
-   - **Prohibido** que un workflow necesite el artifact/salida de otro workflow.
+   - **Prohibido** que un workflow necesite el artifact/salida de otro workflow
+     (de otro mod). Dentro del workflow de UN mod sí pueden encadenarse jobs
+     (`build` → `test` con `needs:` y artifact de la misma corrida): es una
+     sola unidad desacoplada del resto.
      Si una prueba necesita otro mod, se descarga de su fuente fijada
-     (URL/versión anotadas en el `upstream.txt` del mod que prueba).
+     (URL/versión anotadas en la carpeta del mod que prueba).
 3. **Parches numerados y documentados:** `001-*.patch`, `002-*.patch`… se aplican
    en orden con `git apply`. El README del mod explica cada uno.
 4. **Upstream fijado por commit** en `upstream.txt` (formato `clave=valor`:
@@ -43,8 +46,9 @@ Este repo probará varios mods. Para que ninguno se estorbe con otro:
    de su carpeta.
 6. **Verificación mínima por mod:** compila en CI + al menos una comprobación
    automática del jar (`scripts/verify-jar.py` u otra en su carpeta).
-   Las pruebas de arranque (servidor/cliente) van en workflows `test-<mod-id>.yml`
-   separados del build, y siempre en instancias aisladas — nunca sobre packs reales.
+   Las pruebas de arranque (servidor/cliente) van como jobs `test-*`/`smoke-*`
+   dentro del workflow del mod (o en su propio `test-<mod-id>.yml` si crecen),
+   siempre en instancias/servidores aislados de CI — nunca sobre packs reales.
 7. **Nada de binarios compilables en el repo:** `build/`, `*.jar`, `.gradle/`
    y `run/` están en `.gitignore`. Los jars viven solo como artifacts de CI.
 

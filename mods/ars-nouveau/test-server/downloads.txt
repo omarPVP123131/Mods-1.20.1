@@ -1,0 +1,24 @@
+# Jars fijados para el smoke test de servidor (job smoke-server).
+# Una URL por línea; las líneas con # se ignoran. Versiones = las del pack real.
+# Ars Nouveau parcheado NO va aquí: viene del artifact del job build del mismo workflow.
+
+# Create 6.0.10 (trae flywheel + ponder + registrate dentro)
+https://cdn.modrinth.com/data/LNytGWDc/versions/UjX6dr61/create-1.21.1-6.0.10.jar
+# Sable (física) 1.2.2 (trae sable-companion + veil dentro)
+https://cdn.modrinth.com/data/T9PomCSv/versions/3FMsUjO4/sable-neoforge-1.21.1-1.2.2.jar
+# Create Aeronautics bundled 1.2.1 (simulated + aeronautics + offroad dentro)
+https://cdn.modrinth.com/data/oWaK0Q19/versions/YhZLrAFC/create-aeronautics-bundled-1.21.1-1.2.1.jar
+# Sable Dynamic Lights (fr0nick) 2.0.1
+https://cdn.modrinth.com/data/KKb9KQzX/versions/vjb0hAWB/sable-dynamic-lights-1.21.1-2.0.1.jar
+# LambDynamicLights 4.8.12 (runtime + api + spruceui/yumi/pridelib dentro)
+https://cdn.modrinth.com/data/yBW8D80W/versions/bOIG2u1l/lambdynamiclights-4.8.12%2B1.21.1.jar
+# Iron's Spells 'n Spellbooks 3.16.3
+https://cdn.modrinth.com/data/s4OWxYQQ/versions/slKLosTb/irons_spellbooks-1.21.1-3.16.3.jar
+# Iron's Lib 2.3.0 (dependencia de ISS)
+https://cdn.modrinth.com/data/9nfaJPtX/versions/dgH7P81J/irons_lib-1.21.1-2.3.0.jar
+# Curios 9.3.1 (misma fijada por Ars upstream)
+https://cdn.modrinth.com/data/vvuO3ImH/versions/BOIl0oEz/curios-neoforge-9.3.1%2B1.21.1.jar
+# GeckoLib 4.7.5.1 (ISS exige >=4.7.5.1; Ars compiló contra 4.6.6)
+https://cdn.modrinth.com/data/8BmcQJ2H/versions/QEqpUJ1G/geckolib-neoforge-1.21.1-4.7.5.1.jar
+# Player Animator 2.0.4 (dependencia de ISS; el jar "forge" trae mods.toml de neoforge)
+https://cdn.modrinth.com/data/gedNE4y2/versions/HJZB6bmA/player-animation-lib-forge-2.0.4%2B1.21.1.jar
