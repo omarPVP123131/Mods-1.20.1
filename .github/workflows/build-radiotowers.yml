@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write  # solo para publicar ci-logs/radiotowers-build.log cuando el build falla
+  contents: read
 
 env:
   MOD_DIR: mods/radiotowers
@@ -79,23 +79,6 @@ jobs:
             ${{ env.PROJECT_DIR }}/build/test-results/
           if-no-files-found: warn
           retention-days: 14
-
-      - name: Publicar cola del log en ci-logs/ (solo si falla, para diagnostico)
-        if: failure()
-        run: |
-          set -uo pipefail
-          mkdir -p ci-logs
-          if [ -f "$PROJECT_DIR/gradle-build.log" ]; then
-            tail -n 400 "$PROJECT_DIR/gradle-build.log" > ci-logs/radiotowers-build.log
-          else
-            echo "sin gradle-build.log (el fallo fue antes del paso de compilacion)" > ci-logs/radiotowers-build.log
-            echo "env PROJECT_DIR=$PROJECT_DIR" >> ci-logs/radiotowers-build.log
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add ci-logs/radiotowers-build.log
-          git commit -m "ci(radiotowers): log del build fallido (diagnostico automatico)" || true
-          git push origin HEAD:main || true
 
       - name: Verificar jar (clases del motor + Jar-in-Jar de LavaPlayer)
         run: python3 "$MOD_DIR/scripts/verify-lava-jar.py" --jar-dir "$PROJECT_DIR/build/libs"
