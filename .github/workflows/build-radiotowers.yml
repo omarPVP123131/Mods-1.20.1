@@ -68,6 +68,18 @@ jobs:
           fi
           exit "$code"
 
+      - name: Subir log de Gradle y reportes de tests (diagnostico, siempre)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: radiotowers-build-log
+          path: |
+            ${{ env.PROJECT_DIR }}/gradle-build.log
+            ${{ env.PROJECT_DIR }}/build/reports/tests/
+            ${{ env.PROJECT_DIR }}/build/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Verificar jar (clases del motor + Jar-in-Jar de LavaPlayer)
         run: python3 "$MOD_DIR/scripts/verify-lava-jar.py" --jar-dir "$PROJECT_DIR/build/libs"
 
