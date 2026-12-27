@@ -351,7 +351,7 @@ index 0f6a640..4acbaf6 100644
          }
      }
 diff --git a/src/main/resources/META-INF/neoforge.mods.toml b/src/main/resources/META-INF/neoforge.mods.toml
-index 175ccc6..f293fbb 100644
+index 175ccc6..09119be 100644
 --- a/src/main/resources/META-INF/neoforge.mods.toml
 +++ b/src/main/resources/META-INF/neoforge.mods.toml
 @@ -41,6 +41,22 @@ license="GNU GENERAL PUBLIC LICENSE"
@@ -364,13 +364,13 @@ index 175ccc6..f293fbb 100644
 +# they are provided by these mods at runtime. When absent, Ars' built-in fallback engine runs.
 +[[dependencies.ars_nouveau]]
 +    modId="lambdynlights_api"
-+    mandatory=false
++    type="optional"
 +    versionRange="[4.8.10+1.21.1,)"
 +    ordering="AFTER"
 +    side="CLIENT"
 +[[dependencies.ars_nouveau]]
 +    modId="lambdynlights_runtime"
-+    mandatory=false
++    type="optional"
 +    versionRange="[4.8.10+1.21.1,)"
 +    ordering="AFTER"
 +    side="CLIENT"
