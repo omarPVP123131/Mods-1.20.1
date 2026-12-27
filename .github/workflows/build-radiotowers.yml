@@ -50,7 +50,22 @@ jobs:
 
       - name: Compilar y probar (Gradle)
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle build --console=plain --stacktrace
+        run: |
+          set -uo pipefail
+          gradle build --console=plain --stacktrace 2>&1 | tee gradle-build.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            {
+              echo "### Gradle build fallo (exit $code)"
+              echo '```text'
+              grep -E "error:|FAILED|What went wrong|Could not|Execution failed|FAILURE:" gradle-build.log | head -40
+              echo '--- cola del log ---'
+              tail -n 60 gradle-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Gradle build fallo con exit $code (detalle en el resumen de la corrida)"
+          fi
+          exit "$code"
 
       - name: Verificar jar (clases del motor + Jar-in-Jar de LavaPlayer)
         run: python3 "$MOD_DIR/scripts/verify-lava-jar.py" --jar-dir "$PROJECT_DIR/build/libs"
