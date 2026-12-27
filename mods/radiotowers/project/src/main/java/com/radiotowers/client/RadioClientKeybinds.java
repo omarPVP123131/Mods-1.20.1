@@ -1,0 +1,74 @@
+package com.radiotowers.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.radiotowers.RadioTowersMod;
+import com.radiotowers.network.RadioActionPayload;
+import com.radiotowers.registry.ModItems;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.glfw.GLFW;
+
+@EventBusSubscriber(modid = RadioTowersMod.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class RadioClientKeybinds {
+    public static final KeyMapping OPEN_RADAR = new KeyMapping(
+            "key.radiotowers.open_radar",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_R,
+            "key.categories.radiotowers"
+    );
+
+    public static final KeyMapping OPEN_REMOTE = new KeyMapping(
+            "key.radiotowers.open_remote",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_K,
+            "key.categories.radiotowers"
+    );
+
+    private RadioClientKeybinds() {}
+
+    @SubscribeEvent
+    public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(OPEN_RADAR);
+        event.register(OPEN_REMOTE);
+    }
+
+    private static boolean carries(Player player, Item item) {
+        return player.getInventory().hasAnyMatching(s -> s.is(item))
+                || player.getOffhandItem().is(item)
+                || CuriosCompat.hasCurio(player, item);
+    }
+
+    @EventBusSubscriber(modid = RadioTowersMod.MOD_ID, value = Dist.CLIENT)
+    public static class TickHandler {
+        @SubscribeEvent
+        public static void onClientTick(ClientTickEvent.Post event) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.screen != null) return;
+            while (OPEN_RADAR.consumeClick()) {
+                boolean hasRadio = carries(mc.player, ModItems.PORTABLE_RADIO.get())
+                        || carries(mc.player, ModItems.DIMENSIONAL_SYNTHESIZER.get());
+                if (hasRadio) {
+                    PacketDistributor.sendToServer(new RadioActionPayload(
+                            RadioActionPayload.Action.OPEN_DIRECTORY, BlockPos.ZERO, 98.5, true, 100, ""
+                    ));
+                }
+            }
+            while (OPEN_REMOTE.consumeClick()) {
+                if (carries(mc.player, ModItems.REMOTE_CONTROL.get())) {
+                    PacketDistributor.sendToServer(new RadioActionPayload(
+                            RadioActionPayload.Action.OPEN_REMOTE_CONSOLE, BlockPos.ZERO, 98.5, true, 100, ""
+                    ));
+                }
+            }
+        }
+    }
+}

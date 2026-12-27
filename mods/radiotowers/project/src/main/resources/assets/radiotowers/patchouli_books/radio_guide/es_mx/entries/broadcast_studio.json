@@ -1,0 +1,44 @@
+{
+  "name": "Estudio con Micrófono (3D)",
+  "icon": "radiotowers:studio_mic",
+  "category": "radiotowers:construction",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Coloca un $(item)Micrófono de Estudio$() en estado $(#b83333)LIVE$() cerca de tu transmisor para hablar con Simple Voice Chat. Al hablar, el $(l)auto-ducking$() baja la música local MP3/WAV/OGG/M4A y YouTube un 60%."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Cabina de Radio (3D)",
+      "enable_visualize": true,
+      "multiblock": {
+        "mapping": {
+          "0": "radiotowers:radio_transmitter[powered=true]",
+          "M": "radiotowers:studio_mic[live=true]",
+          "K": "radiotowers:radio_speaker",
+          "W": "minecraft:oak_planks",
+          "S": "minecraft:smooth_stone"
+        },
+        "pattern": [
+          [
+            "K  ",
+            " M ",
+            "  0"
+          ],
+          [
+            "W  ",
+            " W ",
+            "  W"
+          ],
+          [
+            "SSS",
+            "SSS",
+            "SSS"
+          ]
+        ],
+        "symmetrical": false
+      },
+      "text": "Conecta cualquier cable o generador de energía FE (Forge Energy) por detrás del Transmisor; la batería interna se recarga automáticamente."
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Cassettes, Radar & Synthesizer",
+  "icon": "radiotowers:dimensional_synthesizer",
+  "category": "radiotowers:features",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Recordable Cassettes",
+      "text": "Hold a $(item)Recordable Cassette Tape$() and run $(#8a5a00)/radio record <file/url> [title]$(). Then right-click a Transmitter with the cassette to queue it. Cassettes are crafted from iron nuggets, a copper ingot and redstone."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Radar & 91.1 MHz Emergency",
+      "text": "Press $(l)R$() with a $(item)Portable Radio$() or click Radar inside a receiver to inspect active stations with signal bars and distance.$(br2)Frequency $(#b83333)91.1 MHz$() is reserved for operator alerts via $(#8a5a00)/radio emergency <msg>$()."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Dimensional Synthesizer",
+      "text": "An endgame quantum receiver (crafted with a $(item)Nether Star$(), $(item)Echo Shards$(), $(item)Netherite Ingots$(), and $(item)Ender Eyes$()). Carry it in your inventory or Curios belt slot to listen to active stations across any dimension and distance, boost the Radar, and use the Remote Control cross-dimensionally."
+    }
+  ]
+}

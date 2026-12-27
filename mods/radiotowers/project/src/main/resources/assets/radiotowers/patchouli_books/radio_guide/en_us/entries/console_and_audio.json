@@ -1,0 +1,27 @@
+{
+  "name": "Console, remote & playback",
+  "icon": "radiotowers:cassette_tape",
+  "category": "radiotowers:features",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Song library & interactive queue",
+      "text": "Right-click a Transmitter to open the console. In the Songs tab you can see every MP3, WAV, OGG, or M4A file in config/radiotowers/audio/ and click any track to play it immediately or queue it. In the Queue tab you can jump directly to any queued song, reorder tracks, return to previous songs, and toggle loop modes."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Tower Remote Control",
+      "text": "Right-click your Transmitter with a $(item)Tower Remote Control$() to link it. You can then open its console remotely (right-click or press $(l)K$()) while within tower range, or Shift+right-click for instant pause/power toggle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "YouTube & tools",
+      "text": "In the YouTube / URL tab, paste a video or playlist link (up to 50 tracks). If the server lacks yt-dlp or FFmpeg and allowAutoDownloadTools is enabled, it downloads them automatically to config/radiotowers/bin/. Setting allowYoutube=false blocks every web link. Simple Voice Chat must be active to hear broadcasts."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Commands & cassettes",
+      "text": "/radio list, play, stream, queue, nowplaying, skip, clearqueue, and stop manage playback via commands. Hold a cassette and run /radio record <file/URL> [title], then right-click a transmitter to queue it."
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+package com.radiotowers.block;
+
+import com.mojang.serialization.MapCodec;
+import com.radiotowers.blockentity.RadioSpeakerBlockEntity;
+import com.radiotowers.radio.RadioNetworkManager;
+import com.radiotowers.util.RadioText;
+import com.radiotowers.voice.RadioVoicechatPlugin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.Nullable;
+
+public class RadioSpeakerBlock extends BaseEntityBlock {
+    public static final MapCodec<RadioSpeakerBlock> CODEC = simpleCodec(RadioSpeakerBlock::new);
+
+    public RadioSpeakerBlock(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new RadioSpeakerBlockEntity(pos, state);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof RadioSpeakerBlockEntity speaker) {
+            if (player.isShiftKeyDown()) {
+                speaker.stepFrequency(0.5);
+            } else {
+                speaker.togglePower();
+            }
+            RadioVoicechatPlugin.refreshRouting(level.getServer());
+            String freq = String.format(java.util.Locale.ROOT, "%.1f", speaker.getFrequency());
+            player.displayClientMessage(RadioText.speaker(RadioText.tr(
+                    "message.radiotowers.speaker.status",
+                    RadioText.tr(speaker.isPowered()
+                            ? "message.radiotowers.status.active"
+                            : "message.radiotowers.status.inactive"),
+                    freq)), true);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide) {
+            RadioNetworkManager.removeSpeaker(level.dimension(), pos);
+            RadioVoicechatPlugin.refreshRouting(level.getServer());
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+}

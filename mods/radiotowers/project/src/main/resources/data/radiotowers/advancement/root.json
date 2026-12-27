@@ -1,0 +1,35 @@
+{
+  "display": {
+    "background": "minecraft:textures/gui/advancements/backgrounds/stone.png",
+    "description": {
+      "translate": "advancements.radiotowers.root.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "radiotowers:radio_transmitter"
+    },
+    "show_toast": false,
+    "announce_to_chat": false,
+    "title": {
+      "translate": "advancements.radiotowers.root.title"
+    }
+  },
+  "criteria": {
+    "has_transmitter": {
+      "conditions": {
+        "items": [
+          {
+            "items": "radiotowers:radio_transmitter"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+      "has_transmitter"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

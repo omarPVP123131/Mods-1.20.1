@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "powered=false": {
+      "model": "radiotowers:block/radio_transmitter"
+    },
+    "powered=true": {
+      "model": "radiotowers:block/radio_transmitter_on"
+    }
+  }
+}

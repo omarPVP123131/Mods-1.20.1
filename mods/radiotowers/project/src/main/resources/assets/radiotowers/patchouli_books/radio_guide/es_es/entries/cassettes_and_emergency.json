@@ -1,0 +1,22 @@
+{
+  "name": "Casetes, radar y sintetizador",
+  "icon": "radiotowers:dimensional_synthesizer",
+  "category": "radiotowers:features",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Casetes grabables",
+      "text": "Sujeta un $(item)Casete Grabable$() y ejecuta $(#8a5a00)/radio record <archivo/url> [título]$(). Después haz clic derecho con el casete sobre un Transmisor para encolar su pista; el casete se fabrica con pepitas de hierro, cobre y redstone."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Radar y emergencias en 91,1 MHz",
+      "text": "Pulsa $(l)R$() con una $(item)Radio Portátil$() o haz clic en Radar dentro de un receptor para ver las emisoras activas con barras de señal y distancia.$(br2)La frecuencia $(#b83333)91,1 MHz$() está reservada para avisos de operadores mediante $(#8a5a00)/radio emergency <mensaje>$()."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Sintetizador Multidimensional",
+      "text": "Un receptor cuántico de fin de partida (fabricado con $(item)Estrella del Nether$(), $(item)Fragmentos de Eco$(), $(item)Lingotes de Netherita$() y $(item)Ojos de Ender$()). Llévalo en el inventario o en una ranura de cinturón Curios para escuchar emisoras activas de cualquier dimensión sin límite de distancia, potenciar el Radar y usar el Mando Remoto entre dimensiones."
+    }
+  ]
+}

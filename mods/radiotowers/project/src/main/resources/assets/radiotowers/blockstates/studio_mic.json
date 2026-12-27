@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "live=false": {
+      "model": "radiotowers:block/studio_mic"
+    },
+    "live=true": {
+      "model": "radiotowers:block/studio_mic_live"
+    }
+  }
+}

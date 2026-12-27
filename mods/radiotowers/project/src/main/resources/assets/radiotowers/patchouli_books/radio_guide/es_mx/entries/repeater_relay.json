@@ -1,0 +1,48 @@
+{
+  "name": "Repetidor de Señal (3D)",
+  "icon": "radiotowers:signal_repeater",
+  "category": "radiotowers:construction",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Si quieres extender una estación, coloca un $(item)Repetidor de Señal$() dentro del alcance de una torre o repetidor activo y usa la misma frecuencia. Shift + clic derecho cambia la frecuencia en pasos de 0.5 MHz; el bloque indica si está enlazado."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Nodo Repetidor (3D)",
+      "enable_visualize": true,
+      "multiblock": {
+        "mapping": {
+          "T": "radiotowers:antenna_tip",
+          "A": "radiotowers:antenna_segment",
+          "0": "radiotowers:signal_repeater[active=true]",
+          "S": "minecraft:deepslate_bricks"
+        },
+        "pattern": [
+          [
+            "   ",
+            " T ",
+            "   "
+          ],
+          [
+            "   ",
+            " A ",
+            "   "
+          ],
+          [
+            "   ",
+            " 0 ",
+            "   "
+          ],
+          [
+            "SSS",
+            "SSS",
+            "SSS"
+          ]
+        ],
+        "symmetrical": true
+      },
+      "text": "Alcance base: $(#1a7f5a)+450 m$(), más bonus por antena y punta. Los repetidores también pueden ser nodos padre; coloca cada siguiente repetidor dentro de la cobertura del anterior."
+    }
+  ]
+}

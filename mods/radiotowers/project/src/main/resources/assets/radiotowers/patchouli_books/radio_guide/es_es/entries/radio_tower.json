@@ -1,0 +1,58 @@
+{
+  "name": "Torre de radio (3D)",
+  "icon": "radiotowers:radio_transmitter",
+  "category": "radiotowers:construction",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Coloca el $(item)Transmisor de Radio$() como base y apila $(item)Segmentos de Antena$() justo encima, sin dejar huecos. Cada segmento añade $(#1a7f5a)+80 m$() a los 150 m de alcance base; corona el mástil con la $(item)Punta de Antena$() para multiplicar el total por $(#b83333)1,35$(). Los travesaños visibles forman el mástil."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Torre básica (3D)",
+      "enable_visualize": true,
+      "multiblock": {
+        "mapping": {
+          "T": "radiotowers:antenna_tip",
+          "A": "radiotowers:antenna_segment",
+          "0": "radiotowers:radio_transmitter[powered=true]",
+          "S": "minecraft:stone_bricks"
+        },
+        "pattern": [
+          [
+            "   ",
+            " T ",
+            "   "
+          ],
+          [
+            "   ",
+            " A ",
+            "   "
+          ],
+          [
+            "   ",
+            " A ",
+            "   "
+          ],
+          [
+            "   ",
+            " A ",
+            "   "
+          ],
+          [
+            "   ",
+            " 0 ",
+            "   "
+          ],
+          [
+            "SSS",
+            "SSS",
+            "SSS"
+          ]
+        ],
+        "symmetrical": true
+      },
+      "text": "Por defecto se pueden apilar hasta $(l)128 segmentos$() (configurable). Alcance = 150 + 80 × segmentos; la punta multiplica el resultado por 1,35. La batería interna almacena 50.000 FE y consume 10 FE/t más 2 FE/t por segmento, descontados una vez por segundo. Sin energía suficiente la torre se apaga; el redstone puede controlar el encendido."
+    }
+  ]
+}

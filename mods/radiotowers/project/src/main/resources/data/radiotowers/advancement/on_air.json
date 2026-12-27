@@ -1,0 +1,35 @@
+{
+  "parent": "radiotowers:first_transmission",
+  "display": {
+    "description": {
+      "translate": "advancements.radiotowers.on_air.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "radiotowers:antenna_tip"
+    },
+    "title": {
+      "translate": "advancements.radiotowers.on_air.title"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "placed_tip": {
+      "conditions": {
+        "location": [
+          {
+            "block": "radiotowers:antenna_tip",
+            "condition": "minecraft:block_state_property"
+          }
+        ]
+      },
+      "trigger": "minecraft:placed_block"
+    }
+  },
+  "requirements": [
+    [
+      "placed_tip"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

@@ -1,0 +1,6 @@
+# Jars fijados para el smoke test de servidor (job smoke-server).
+# Una URL por línea; las líneas con # se ignoran.
+# RadioTowers NO va aquí: viene del artifact del job build del mismo workflow.
+
+# Simple Voice Chat 1.21.1-2.6.22 (el mismo del pack real; RadioTowers lo requiere para emitir Opus)
+https://cdn.modrinth.com/data/9eGKb6K1/versions/2s7zUspF/voicechat-neoforge-1.21.1-2.6.22.jar

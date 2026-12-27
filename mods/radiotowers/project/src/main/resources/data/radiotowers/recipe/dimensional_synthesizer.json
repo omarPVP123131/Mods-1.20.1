@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "ETE",
+    "SNS",
+    "IRI"
+  ],
+  "key": {
+    "E": {
+      "item": "minecraft:ender_eye"
+    },
+    "T": {
+      "item": "radiotowers:antenna_tip"
+    },
+    "S": {
+      "item": "minecraft:echo_shard"
+    },
+    "N": {
+      "item": "minecraft:nether_star"
+    },
+    "I": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "R": {
+      "item": "radiotowers:portable_radio"
+    }
+  },
+  "result": {
+    "id": "radiotowers:dimensional_synthesizer",
+    "count": 1
+  }
+}

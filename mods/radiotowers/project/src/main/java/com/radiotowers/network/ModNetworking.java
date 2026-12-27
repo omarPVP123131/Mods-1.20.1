@@ -1,0 +1,491 @@
+package com.radiotowers.network;
+
+import com.radiotowers.RadioTowersConfig;
+import com.radiotowers.audio.AudioStreamManager;
+import com.radiotowers.audio.RadioAudioEngine;
+import com.radiotowers.blockentity.RadioReceiverBlockEntity;
+import com.radiotowers.blockentity.RadioTransmitterBlockEntity;
+import com.radiotowers.client.ClientScreenOpener;
+import com.radiotowers.item.RemoteControlItem;
+import com.radiotowers.radio.RadioNetworkManager;
+import com.radiotowers.radio.Reception;
+import com.radiotowers.util.RadioText;
+import com.radiotowers.voice.RadioVoicechatPlugin;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+public final class ModNetworking {
+    private record OpenScreenContext(OpenRadioScreenPayload.Mode mode, BlockPos pos) {}
+
+    private static final Map<UUID, OpenScreenContext> OPEN_SCREENS = new ConcurrentHashMap<>();
+    private static int stateTickCounter = 0;
+
+    private ModNetworking() {}
+
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("6");
+        registrar.playToClient(StationDirectoryPayload.TYPE, StationDirectoryPayload.STREAM_CODEC, ModNetworking::handleDirectory);
+        registrar.playToClient(OpenRadioScreenPayload.TYPE, OpenRadioScreenPayload.STREAM_CODEC, ModNetworking::handleOpenScreen);
+        registrar.playToClient(LocalAudioFilesPayload.TYPE, LocalAudioFilesPayload.STREAM_CODEC, ModNetworking::handleLocalAudioFiles);
+        registrar.playToClient(StationStatePayload.TYPE, StationStatePayload.STREAM_CODEC, ModNetworking::handleStationState);
+        registrar.playToServer(RadioActionPayload.TYPE, RadioActionPayload.STREAM_CODEC, ModNetworking::handleRadioAction);
+    }
+
+    public static void trackAndPushScreen(ServerPlayer player, OpenRadioScreenPayload.Mode mode, BlockPos pos) {
+        OPEN_SCREENS.put(player.getUUID(), new OpenScreenContext(mode, pos.immutable()));
+        pushState(player);
+    }
+
+    public static void onPlayerDisconnect(UUID playerId) {
+        OPEN_SCREENS.remove(playerId);
+    }
+
+    public static void clearOpenScreens() {
+        OPEN_SCREENS.clear();
+    }
+
+    public static void tickOpenScreens(MinecraftServer server) {
+        if (OPEN_SCREENS.isEmpty()) return;
+        stateTickCounter++;
+        if (stateTickCounter < 20) return;
+        stateTickCounter = 0;
+        for (UUID playerId : List.copyOf(OPEN_SCREENS.keySet())) {
+            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+            if (player == null) {
+                OPEN_SCREENS.remove(playerId);
+                continue;
+            }
+            pushState(player);
+        }
+    }
+
+    public static void pushState(ServerPlayer player) {
+        OpenScreenContext ctx = OPEN_SCREENS.get(player.getUUID());
+        if (ctx == null) return;
+
+        if (ctx.mode() == OpenRadioScreenPayload.Mode.TRANSMITTER) {
+            Optional<RadioTransmitterBlockEntity> txOpt = resolveControllableTransmitter(player, ctx.pos());
+            if (txOpt.isEmpty()) {
+                OPEN_SCREENS.remove(player.getUUID());
+                return;
+            }
+            RadioTransmitterBlockEntity tx = txOpt.get();
+            double freq = tx.getFrequency();
+            int energyPct = (int) Math.round(tx.getEnergyStored() * 100.0 / Math.max(1, tx.getMaxEnergyStored()));
+            boolean isRemote = !withinReach(player, ctx.pos())
+                    || !tx.getLevel().dimension().equals(player.level().dimension());
+            StationStatePayload.Link link = !tx.getLevel().dimension().equals(player.level().dimension())
+                    ? StationStatePayload.Link.DIMENSIONAL
+                    : StationStatePayload.Link.TOWER;
+
+            PacketDistributor.sendToPlayer(player, new StationStatePayload(
+                    freq,
+                    tx.isPowered(),
+                    tx.getStationName(),
+                    AudioStreamManager.getActiveLabel(freq),
+                    AudioStreamManager.isPaused(freq),
+                    AudioStreamManager.getQueueLabels(freq),
+                    1.0,
+                    isRemote && tx.getLevel().dimension().equals(player.level().dimension())
+                            ? (int) Math.round(Math.sqrt(player.blockPosition().distSqr(tx.getBlockPos())))
+                            : (link == StationStatePayload.Link.DIMENSIONAL ? -1 : 0),
+                    link,
+                    energyPct,
+                    tx.getAntennaHeight(),
+                    tx.hasTip(),
+                    tx.getRange(),
+                    AudioStreamManager.getLoopMode(freq).ordinal(),
+                    AudioStreamManager.hasHistory(freq),
+                    isRemote
+            ));
+            return;
+        }
+
+        double freq;
+        boolean powered;
+        BlockPos checkPos;
+        if (ctx.mode() == OpenRadioScreenPayload.Mode.RECEIVER
+                && withinReach(player, ctx.pos())
+                && player.level().getBlockEntity(ctx.pos()) instanceof RadioReceiverBlockEntity rx) {
+            freq = rx.getFrequency();
+            powered = rx.isPowered();
+            checkPos = ctx.pos();
+        } else {
+            Optional<Double> tuned = RadioNetworkManager.getPlayerFrequency(player.getUUID());
+            freq = tuned.orElse(98.5);
+            powered = tuned.isPresent();
+            checkPos = player.blockPosition();
+        }
+
+        Optional<Reception.Signal> sigOpt = Reception.find(player, player.level().dimension(), checkPos, freq);
+        StationStatePayload.Link link = sigOpt.map(sig -> {
+            if (sig.dimensional()) return StationStatePayload.Link.DIMENSIONAL;
+            return sig.node().isRepeater() ? StationStatePayload.Link.REPEATER : StationStatePayload.Link.TOWER;
+        }).orElse(StationStatePayload.Link.NONE);
+
+        PacketDistributor.sendToPlayer(player, new StationStatePayload(
+                freq,
+                powered,
+                sigOpt.map(s -> s.node().stationName()).orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal")),
+                sigOpt.isPresent() ? AudioStreamManager.getActiveLabel(freq) : "",
+                sigOpt.isPresent() && AudioStreamManager.isPaused(freq),
+                sigOpt.isPresent() ? AudioStreamManager.getQueueLabels(freq) : List.of(),
+                sigOpt.map(Reception.Signal::quality).orElse(0.0),
+                sigOpt.map(Reception.Signal::distance).orElse(0),
+                link,
+                0,
+                sigOpt.map(s -> s.node().antennaHeight()).orElse(0),
+                sigOpt.map(s -> s.node().hasTip()).orElse(false),
+                sigOpt.map(s -> s.node().range()).orElse(0.0),
+                AudioStreamManager.getLoopMode(freq).ordinal(),
+                AudioStreamManager.hasHistory(freq),
+                false
+        ));
+    }
+
+    private static void handleDirectory(StationDirectoryPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                ClientScreenOpener.openDirectory(payload);
+            }
+        });
+    }
+
+    private static void handleOpenScreen(OpenRadioScreenPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                ClientScreenOpener.open(payload);
+            }
+        });
+    }
+
+    private static void handleLocalAudioFiles(LocalAudioFilesPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                ClientScreenOpener.updateLocalAudio(payload.pos(), payload.files());
+            }
+        });
+    }
+
+    private static void handleStationState(StationStatePayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                ClientScreenOpener.updateStationState(payload);
+            }
+        });
+    }
+
+    private static void sendMediaFeedback(ServerPlayer player, Component message) {
+        player.displayClientMessage(RadioText.radio(message), true);
+    }
+
+    private static void sendMediaFeedback(ServerPlayer player, String key, Object... args) {
+        player.displayClientMessage(RadioText.radio(key, args), true);
+    }
+
+    private static void handleRadioAction(RadioActionPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) return;
+
+            switch (payload.action()) {
+                case SCREEN_CLOSED -> {
+                    OPEN_SCREENS.remove(player.getUUID());
+                }
+                case OPEN_REMOTE_CONSOLE -> {
+                    RemoteControlItem.openFirstLinkedConsole(player);
+                }
+                case UPDATE_TRANSMITTER -> {
+                    Optional<RadioTransmitterBlockEntity> txOpt = resolveControllableTransmitter(player, payload.pos());
+                    if (txOpt.isPresent()) {
+                        RadioTransmitterBlockEntity tx = txOpt.get();
+                        boolean isOp = player.hasPermissions(2);
+                        tx.setOwnerIdIfAbsent(player.getUUID());
+                        if (!RadioPolicy.canEditTransmitter(tx.getOwnerId(), player.getUUID(), isOp)) {
+                            player.displayClientMessage(RadioText.error("message.radiotowers.error.not_owner"), true);
+                            return;
+                        }
+                        double frequency = RadioNetworkManager.normalizeFreq(payload.frequency());
+                        if (!RadioPolicy.canUseFrequency(frequency, RadioTowersConfig.EMERGENCY_FREQUENCY.get(), isOp)) {
+                            player.displayClientMessage(RadioText.error("message.radiotowers.error.emergency_only"), true);
+                            return;
+                        }
+                        if (tx.getLevel() != null && !RadioNetworkManager.canClaimFrequency(
+                                tx.getLevel().dimension(), payload.pos(), frequency, player.getUUID(), isOp)) {
+                            player.displayClientMessage(RadioText.error("message.radiotowers.error.frequency_occupied"), true);
+                            return;
+                        }
+                        tx.setFrequency(frequency);
+                        tx.setStationName(payload.text());
+                        tx.setPowered(payload.powered());
+                        RadioVoicechatPlugin.refreshRouting(player.getServer());
+                        pushState(player);
+                    }
+                }
+                case UPDATE_RECEIVER -> {
+                    if (withinReach(player, payload.pos())
+                            && player.level().getBlockEntity(payload.pos()) instanceof RadioReceiverBlockEntity rx) {
+                        rx.setFrequency(payload.frequency());
+                        rx.setVolume(payload.volume());
+                        rx.setPowered(payload.powered());
+                        if (payload.powered()) {
+                            RadioNetworkManager.tunePlayer(player.getUUID(), rx.getFrequency());
+                            RadioNetworkManager.setPlayerVolume(player.getUUID(), rx.getVolume());
+                        } else {
+                            RadioNetworkManager.untunePlayer(player.getUUID());
+                        }
+                        RadioVoicechatPlugin.refreshRouting(player.getServer());
+                        pushState(player);
+                    }
+                }
+                case UPDATE_PORTABLE -> {
+                    if (payload.volume() >= 0) RadioNetworkManager.setPlayerVolume(player.getUUID(), payload.volume());
+                    if (payload.powered()) {
+                        RadioNetworkManager.tunePlayer(player.getUUID(), payload.frequency());
+                    } else {
+                        RadioNetworkManager.untunePlayer(player.getUUID());
+                    }
+                    RadioVoicechatPlugin.refreshRouting(player.getServer());
+                    pushState(player);
+                }
+                case PLAY_LOCAL -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    sendMediaFeedback(player, AudioStreamManager.startImmediate(player.getServer(), tx.getFrequency(), false, payload.text()));
+                    pushState(player);
+                }
+                case STREAM_YOUTUBE -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    sendMediaFeedback(player, AudioStreamManager.startImmediate(player.getServer(), tx.getFrequency(), true, payload.text()));
+                    pushState(player);
+                }
+                case ENQUEUE_MEDIA -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    sendMediaFeedback(player, AudioStreamManager.enqueue(player.getServer(), tx.getFrequency(), payload.text()));
+                    pushState(player);
+                }
+                case ENQUEUE_ALL_LOCAL -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    String filter = payload.text() == null ? "" : payload.text().trim().toLowerCase(Locale.ROOT);
+                    List<String> files = AudioStreamManager.listLocalAudioFiles().stream()
+                            .filter(f -> filter.isEmpty() || f.toLowerCase(Locale.ROOT).contains(filter))
+                            .toList();
+                    sendMediaFeedback(player, AudioStreamManager.enqueueAllLocal(player.getServer(), tx.getFrequency(), files));
+                    pushState(player);
+                }
+                case PLAY_QUEUE_INDEX -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    boolean ok = AudioStreamManager.playQueuedAt(player.getServer(), tx.getFrequency(), payload.volume());
+                    if (ok) {
+                        String current = AudioStreamManager.getActiveLabel(tx.getFrequency());
+                        player.displayClientMessage(RadioText.radio("message.radiotowers.status.playing", current, formatFrequency(tx.getFrequency())), true);
+                    } else {
+                        player.displayClientMessage(RadioText.error("message.radiotowers.error.queue_track_unavailable"), true);
+                    }
+                    pushState(player);
+                }
+                case REMOVE_QUEUE_INDEX -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    boolean removed = AudioStreamManager.removeQueuedAt(tx.getFrequency(), payload.volume());
+                    player.displayClientMessage(removed
+                            ? RadioText.radio("message.radiotowers.status.queue_removed")
+                            : RadioText.error("message.radiotowers.error.queue_remove_failed"), true);
+                    pushState(player);
+                }
+                case MOVE_QUEUE_UP -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    int idx = payload.volume();
+                    AudioStreamManager.moveQueued(tx.getFrequency(), idx, idx - 1);
+                    pushState(player);
+                }
+                case MOVE_QUEUE_DOWN -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    int idx = payload.volume();
+                    AudioStreamManager.moveQueued(tx.getFrequency(), idx, idx + 1);
+                    pushState(player);
+                }
+                case PREVIOUS_MEDIA -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    boolean ok = AudioStreamManager.previous(player.getServer(), tx.getFrequency());
+                    player.displayClientMessage(ok
+                            ? RadioText.radio("message.radiotowers.status.previous_track")
+                            : RadioText.radio("message.radiotowers.status.no_history"), true);
+                    pushState(player);
+                }
+                case CYCLE_LOOP -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    RadioAudioEngine.LoopMode mode = AudioStreamManager.cycleLoopMode(tx.getFrequency());
+                    String key = switch (mode) {
+                        case NONE -> "message.radiotowers.status.loop_off";
+                        case QUEUE -> "message.radiotowers.status.loop_queue";
+                        case TRACK -> "message.radiotowers.status.loop_track";
+                    };
+                    player.displayClientMessage(RadioText.radio(key), true);
+                    pushState(player);
+                }
+                case CLEAR_QUEUE -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    AudioStreamManager.clearQueue(tx.getFrequency());
+                    player.displayClientMessage(RadioText.radio("message.radiotowers.status.queue_cleared"), true);
+                    pushState(player);
+                }
+                case SKIP_MEDIA -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    boolean skipped = AudioStreamManager.skip(player.getServer(), tx.getFrequency());
+                    player.displayClientMessage(RadioText.radio(skipped
+                            ? "message.radiotowers.status.skipped"
+                            : "message.radiotowers.status.no_more_tracks"), true);
+                    pushState(player);
+                }
+                case STOP_MEDIA -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    boolean stopped = AudioStreamManager.stop(tx.getFrequency());
+                    player.displayClientMessage(stopped
+                            ? RadioText.radio("message.radiotowers.status.stopped")
+                            : RadioText.radio("message.radiotowers.error.no_active_audio"), true);
+                    pushState(player);
+                }
+                case PAUSE_MEDIA -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    boolean paused = AudioStreamManager.pause(tx.getFrequency());
+                    player.displayClientMessage(paused
+                            ? RadioText.radio("message.radiotowers.status.paused")
+                            : RadioText.radio("message.radiotowers.error.nothing_to_pause"), true);
+                    pushState(player);
+                }
+                case RESUME_MEDIA -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    boolean resumed = AudioStreamManager.resume(tx.getFrequency());
+                    player.displayClientMessage(resumed
+                            ? RadioText.radio("message.radiotowers.status.resumed")
+                            : RadioText.radio("message.radiotowers.error.not_paused"), true);
+                    pushState(player);
+                }
+                case REWIND_MEDIA, FORWARD_MEDIA -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    boolean back = payload.action() == RadioActionPayload.Action.REWIND_MEDIA;
+                    int seconds = back ? -10 : 10;
+                    boolean sought = AudioStreamManager.seek(tx.getFrequency(), seconds);
+                    player.displayClientMessage(RadioText.radio(sought
+                            ? (back ? "message.radiotowers.status.seek_back" : "message.radiotowers.status.seek_forward")
+                            : "message.radiotowers.error.no_active_seek"), true);
+                    pushState(player);
+                }
+                case OPEN_DIRECTORY -> {
+                    double emergencyFreq = RadioTowersConfig.EMERGENCY_FREQUENCY.get();
+                    boolean hasSynth = Reception.hasSynthesizer(player);
+                    ResourceKey<Level> playerDim = player.level().dimension();
+                    List<StationDirectoryPayload.Entry> entries = new ArrayList<>();
+                    for (RadioNetworkManager.TransmitterNode node : RadioNetworkManager.getActiveTransmitters()) {
+                        boolean inLocalRange = node.inRange(playerDim, player.blockPosition());
+                        if (!inLocalRange && !hasSynth) continue;
+                        if (!inLocalRange && node.isRepeater()) continue; // Evitar ruido de repetidores lejanos con sintetizador
+                        boolean isCrossDim = !node.dimension().equals(playerDim);
+                        int dist = isCrossDim ? -1 : (int) Math.round(node.distanceTo(playerDim, player.blockPosition()));
+                        int bars = inLocalRange
+                                ? (int) Math.round(node.signalQuality(playerDim, player.blockPosition()) * 5.0)
+                                : 5;
+                        boolean isEmerg = Math.abs(node.frequency() - emergencyFreq) < 0.05;
+                        String dimLabel = isCrossDim ? formatDimension(node.dimension()) : "";
+                        entries.add(new StationDirectoryPayload.Entry(
+                                node.frequency(), node.stationName(), dist, bars, node.isRepeater(),
+                                isEmerg, !inLocalRange, dimLabel
+                        ));
+                    }
+                    entries.sort(Comparator.comparing((StationDirectoryPayload.Entry e) -> e.dimensional())
+                            .thenComparingInt(e -> e.distance() < 0 ? Integer.MAX_VALUE : e.distance())
+                            .thenComparingDouble(StationDirectoryPayload.Entry::frequency));
+                    PacketDistributor.sendToPlayer(player,
+                            new StationDirectoryPayload(hasSynth, entries.stream().limit(64).toList()));
+                }
+                case REFRESH_LOCAL_AUDIO -> {
+                    if (resolveControllableTransmitter(player, payload.pos()).isEmpty()) {
+                        player.displayClientMessage(RadioText.error("message.radiotowers.error.need_near_or_remote"), true);
+                        return;
+                    }
+                    PacketDistributor.sendToPlayer(player, new LocalAudioFilesPayload(
+                            payload.pos(), AudioStreamManager.listLocalAudioFiles()));
+                }
+            }
+        });
+    }
+
+    private static String formatFrequency(double frequency) {
+        return String.format(Locale.ROOT, "%.1f MHz", frequency);
+    }
+
+    private static String formatDimension(ResourceKey<Level> dim) {
+        ResourceLocation dimId = dim.location();
+        String key = "dimension." + dimId.getNamespace() + "." + dimId.getPath();
+        return Component.translatable(key).getString();
+    }
+
+    private static boolean withinReach(ServerPlayer player, BlockPos pos) {
+        return player.level().hasChunkAt(pos) && player.blockPosition().distSqr(pos) <= 64.0 * 64.0;
+    }
+
+    private static Optional<RadioTransmitterBlockEntity> resolveControllableTransmitter(ServerPlayer player, BlockPos pos) {
+        if (withinReach(player, pos)
+                && player.level().getBlockEntity(pos) instanceof RadioTransmitterBlockEntity tx) {
+            return Optional.of(tx);
+        }
+        return RemoteControlItem.findLinkedTransmitter(player, pos);
+    }
+
+    private static RadioTransmitterBlockEntity authorizedMediaTransmitter(ServerPlayer player, RadioActionPayload payload) {
+        boolean isOp = player.hasPermissions(2);
+        Optional<RadioTransmitterBlockEntity> txOpt = resolveControllableTransmitter(player, payload.pos());
+        if (txOpt.isEmpty()) {
+            player.displayClientMessage(RadioText.error("message.radiotowers.error.need_near_or_remote"), true);
+            return null;
+        }
+        RadioTransmitterBlockEntity tx = txOpt.get();
+        if (!RadioPolicy.canControlMedia(isOp, RadioTowersConfig.REQUIRE_OP_FOR_MEDIA.get())) {
+            player.displayClientMessage(RadioText.error("message.radiotowers.error.op_required"), true);
+            return null;
+        }
+        if (!RadioPolicy.canEditTransmitter(tx.getOwnerId(), player.getUUID(), isOp)) {
+            player.displayClientMessage(RadioText.error("message.radiotowers.error.not_owner"), true);
+            return null;
+        }
+        if (!RadioPolicy.canUseFrequency(tx.getFrequency(), RadioTowersConfig.EMERGENCY_FREQUENCY.get(), isOp)) {
+            player.displayClientMessage(RadioText.error("message.radiotowers.error.emergency_media_only"), true);
+            return null;
+        }
+        return tx;
+    }
+}

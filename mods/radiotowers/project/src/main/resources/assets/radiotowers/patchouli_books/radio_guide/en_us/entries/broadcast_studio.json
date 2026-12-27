@@ -1,0 +1,44 @@
+{
+  "name": "Studio with Microphone (3D)",
+  "icon": "radiotowers:studio_mic",
+  "category": "radiotowers:construction",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Place a $(item)Studio Microphone$() in the $(#b83333)LIVE$() state near your transmitter to talk through Simple Voice Chat. While you speak, $(l)auto-ducking$() lowers local MP3/WAV/OGG/M4A music and YouTube audio by 60%."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Radio Booth (3D)",
+      "enable_visualize": true,
+      "multiblock": {
+        "mapping": {
+          "0": "radiotowers:radio_transmitter[powered=true]",
+          "M": "radiotowers:studio_mic[live=true]",
+          "K": "radiotowers:radio_speaker",
+          "W": "minecraft:oak_planks",
+          "S": "minecraft:smooth_stone"
+        },
+        "pattern": [
+          [
+            "K  ",
+            " M ",
+            "  0"
+          ],
+          [
+            "W  ",
+            " W ",
+            "  W"
+          ],
+          [
+            "SSS",
+            "SSS",
+            "SSS"
+          ]
+        ],
+        "symmetrical": false
+      },
+      "text": "Connect any FE (Forge Energy) cable or generator to the back of the Transmitter; the internal battery recharges automatically."
+    }
+  ]
+}

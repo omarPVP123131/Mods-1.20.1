@@ -1,0 +1,48 @@
+{
+  "name": "Repetidor de señal (3D)",
+  "icon": "radiotowers:signal_repeater",
+  "category": "radiotowers:construction",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Para ampliar una emisora, coloca un $(item)Repetidor de Señal$() dentro del alcance de un transmisor o repetidor activo y sintonízalo en la misma frecuencia. Mayús + clic derecho cambia su frecuencia en pasos de 0,5 MHz; el propio bloque indica si está enlazado."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Nodo repetidor (3D)",
+      "enable_visualize": true,
+      "multiblock": {
+        "mapping": {
+          "T": "radiotowers:antenna_tip",
+          "A": "radiotowers:antenna_segment",
+          "0": "radiotowers:signal_repeater[active=true]",
+          "S": "minecraft:deepslate_bricks"
+        },
+        "pattern": [
+          [
+            "   ",
+            " T ",
+            "   "
+          ],
+          [
+            "   ",
+            " A ",
+            "   "
+          ],
+          [
+            "   ",
+            " 0 ",
+            "   "
+          ],
+          [
+            "SSS",
+            "SSS",
+            "SSS"
+          ]
+        ],
+        "symmetrical": true
+      },
+      "text": "Alcance base: $(#1a7f5a)+450 m$(), más las bonificaciones de antena y punta. Los repetidores también pueden actuar como nodos padre: coloca cada nuevo repetidor dentro de la cobertura del anterior."
+    }
+  ]
+}

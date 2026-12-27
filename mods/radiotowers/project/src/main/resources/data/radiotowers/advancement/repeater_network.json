@@ -1,0 +1,35 @@
+{
+  "parent": "radiotowers:first_transmission",
+  "display": {
+    "description": {
+      "translate": "advancements.radiotowers.repeater_network.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "radiotowers:signal_repeater"
+    },
+    "title": {
+      "translate": "advancements.radiotowers.repeater_network.title"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "placed_repeater": {
+      "conditions": {
+        "location": [
+          {
+            "block": "radiotowers:signal_repeater",
+            "condition": "minecraft:block_state_property"
+          }
+        ]
+      },
+      "trigger": "minecraft:placed_block"
+    }
+  },
+  "requirements": [
+    [
+      "placed_repeater"
+    ]
+  ],
+  "sends_telemetry_event": true
+}

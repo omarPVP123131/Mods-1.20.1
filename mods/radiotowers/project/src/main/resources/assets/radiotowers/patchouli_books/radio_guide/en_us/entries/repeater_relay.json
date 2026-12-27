@@ -1,0 +1,48 @@
+{
+  "name": "Signal Repeater (3D)",
+  "icon": "radiotowers:signal_repeater",
+  "category": "radiotowers:construction",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "To extend a station, place a $(item)Signal Repeater$() within range of an active transmitter or repeater and use the same frequency. Shift + right-click changes its frequency in 0.5 MHz steps; the block shows whether it is linked."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Repeater Node (3D)",
+      "enable_visualize": true,
+      "multiblock": {
+        "mapping": {
+          "T": "radiotowers:antenna_tip",
+          "A": "radiotowers:antenna_segment",
+          "0": "radiotowers:signal_repeater[active=true]",
+          "S": "minecraft:deepslate_bricks"
+        },
+        "pattern": [
+          [
+            "   ",
+            " T ",
+            "   "
+          ],
+          [
+            "   ",
+            " A ",
+            "   "
+          ],
+          [
+            "   ",
+            " 0 ",
+            "   "
+          ],
+          [
+            "SSS",
+            "SSS",
+            "SSS"
+          ]
+        ],
+        "symmetrical": true
+      },
+      "text": "Base range: $(#1a7f5a)+450 blocks$(), plus antenna and tip bonuses. Repeaters can also be parent nodes; place each next repeater inside the previous node's coverage."
+    }
+  ]
+}

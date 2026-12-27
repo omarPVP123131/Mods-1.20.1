@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "active=false": {
+      "model": "radiotowers:block/signal_repeater"
+    },
+    "active=true": {
+      "model": "radiotowers:block/signal_repeater_active"
+    }
+  }
+}

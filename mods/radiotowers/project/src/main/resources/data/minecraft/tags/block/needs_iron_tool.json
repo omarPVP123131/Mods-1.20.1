@@ -1,0 +1,11 @@
+{
+  "values": [
+    "radiotowers:antenna_segment",
+    "radiotowers:antenna_tip",
+    "radiotowers:radio_receiver",
+    "radiotowers:radio_speaker",
+    "radiotowers:radio_transmitter",
+    "radiotowers:signal_repeater",
+    "radiotowers:studio_mic"
+  ]
+}

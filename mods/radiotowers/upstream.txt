@@ -1,0 +1,16 @@
+# Procedencia de mods/radiotowers/project (no es un upstream publico clonable):
+# es el mod propio del autor. La base 5.1.4 se recupero de su Drive:
+# fuentes .java sueltas del proyecto + recursos (assets/data/lang) extraidos
+# del jar construido radiotowers-5.1.4.jar. Al ser codigo propio y privado,
+# el proyecto viaja versionado en project/ y el CI compila directamente
+# (sin clon ni parche que aplicar). Ver README.md de esta carpeta.
+mod=radiotowers
+base_version=5.1.4
+mod_version=5.2.0
+incluye_cambio_003=fuente-lavaplayer-en-servidor
+minecraft=1.21.1
+java=21
+loader=neoforge-21.1.172
+voicechat_smoke=1.21.1-2.6.22
+lavaplayer=2.2.6
+youtube_src=1.18.0

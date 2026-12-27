@@ -1,0 +1,169 @@
+# Workflow del mod radiotowers: jobs build -> smoke-server encadenados DENTRO
+# de este mismo mod. Desacoplamiento (docs/CONVENCIONES.md): ningun otro mod
+# depende de este workflow ni viceversa; cada mod tiene el suyo.
+#
+# Diferencia con ars-nouveau: radiotowers es el mod propio del autor (fuente
+# privada en Drive), asi que no hay upstream clonable ni parche que aplicar:
+# el proyecto viaja versionado en mods/radiotowers/project/ (base 5.1.4 +
+# cambio 003 ya incluido) y aqui se compila directamente.
+name: ci · radiotowers
+
+on:
+  push:
+    paths:
+      - 'mods/radiotowers/**'
+      - '.github/workflows/build-radiotowers.yml'
+      - 'scripts/verify-jar.py'
+      - 'scripts/check-server-log.py'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-radiotowers
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  MOD_DIR: mods/radiotowers
+  PROJECT_DIR: mods/radiotowers/project
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout de este repo (proyecto + scripts)
+        uses: actions/checkout@v4
+
+      - name: Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Gradle 8.10.2 (el proyecto no trae wrapper)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+          cache-disabled: true
+
+      - name: Compilar y probar (Gradle)
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle build --console=plain --stacktrace
+
+      - name: Verificar jar (clases del motor + Jar-in-Jar de LavaPlayer)
+        run: python3 "$MOD_DIR/scripts/verify-lava-jar.py" --jar-dir "$PROJECT_DIR/build/libs"
+
+      - name: Subir jar como artifact de esta corrida
+        uses: actions/upload-artifact@v4
+        with:
+          name: radiotowers-con-lavaplayer
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
+
+  smoke-server:
+    name: smoke-server
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: smoke-radiotowers
+      cancel-in-progress: false
+    steps:
+      - name: Checkout de este repo (lista de descargas + scripts)
+        uses: actions/checkout@v4
+
+      - name: Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache de jars fijados del smoke test
+        uses: actions/cache@v4
+        with:
+          path: server-test/mods
+          key: mods-radiotowers-smoke-${{ hashFiles('mods/radiotowers/test-server/downloads.txt') }}
+          restore-keys: |
+            mods-radiotowers-smoke-
+
+      - name: Bajar RadioTowers del job build (misma corrida)
+        uses: actions/download-artifact@v4
+        with:
+          name: radiotowers-con-lavaplayer
+          path: build/rt-artifact
+
+      - name: Crear carpeta del servidor de prueba
+        run: mkdir -p server-test/mods
+
+      - name: Instalar servidor NeoForge 21.1.172
+        working-directory: server-test
+        run: |
+          set -euo pipefail
+          curl -sfL -o neoforge-installer.jar \
+            https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.172/neoforge-21.1.172-installer.jar
+          java -jar neoforge-installer.jar --install-server
+          echo "eula=true" > eula.txt
+          printf -- "-Xms512M\n-Xmx3G\n" > user_jvm_args.txt
+          mkdir -p mods
+          test -f run.sh
+
+      - name: Descargar mods fijados y colocar RadioTowers
+        run: |
+          set -euo pipefail
+          mkdir -p server-test/mods
+          grep -vE '^[[:space:]]*(#|$)' "$MOD_DIR/test-server/downloads.txt" | while read -r url; do
+            base="$(basename "$url")"
+            base="$(printf '%s' "$base" | sed 's/%2B/+/g; s/%2b/+/g')"
+            if [ ! -f "server-test/mods/$base" ]; then
+              echo "bajando $base"
+              curl -sfL -o "server-test/mods/$base" "$url"
+            fi
+          done
+          rm -f server-test/mods/radiotowers-*.jar
+          for j in build/rt-artifact/radiotowers-*.jar; do
+            case "$j" in
+              *sources*) echo "saltando sources: $j" ;;
+              *) echo "instalando RadioTowers: $j"; cp "$j" server-test/mods/ ;;
+            esac
+          done
+          ls -la server-test/mods
+
+      - name: Arrancar servidor dedicado (headless, con timeout y watchdog de log)
+        working-directory: server-test
+        run: |
+          set -u
+          mkfifo stdin.fifo
+          exec 3<>stdin.fifo
+          timeout 600 bash run.sh nogui < stdin.fifo > server.log 2>&1 &
+          PID=$!
+          START=$(date +%s)
+          while true; do
+            if grep -q "ResolutionException" server.log; then
+              echo "ResolutionException detectada en el log"; break
+            fi
+            if grep -q "Done (" server.log; then
+              echo "servidor listo (Done) detectado"; break
+            fi
+            if ! kill -0 "$PID" 2>/dev/null; then
+              echo "el servidor terminó por sí solo"; break
+            fi
+            if [ $(( $(date +%s) - START )) -gt 540 ]; then
+              echo "watchdog: timeout de 540s alcanzado"; break
+            fi
+            sleep 5
+          done
+          echo "stop" >&3 || true
+          sleep 10
+          kill "$PID" 2>/dev/null || true
+          sleep 2
+          kill -9 "$PID" 2>/dev/null || true
+          wait "$PID" 2>/dev/null
+          echo "--- últimas 80 líneas de server.log ---"
+          tail -n 80 server.log || true
+
+      - name: Veredicto según el log del servidor
+        if: always()
+        run: python3 scripts/check-server-log.py --log server-test/server.log

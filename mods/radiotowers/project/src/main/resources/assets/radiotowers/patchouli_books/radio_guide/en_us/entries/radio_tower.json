@@ -1,0 +1,58 @@
+{
+  "name": "Radio Tower (3D)",
+  "icon": "radiotowers:radio_transmitter",
+  "category": "radiotowers:construction",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Place the $(item)Radio Transmitter$() as the base, stack $(item)Antenna Segments$() directly above it, and put the $(item)Antenna Tip$() on top. Each segment adds $(#1a7f5a)+80 blocks$() to the 150-block base range; the tip multiplies the total by $(#b83333)1.35$(). The visible crossbars form the mast; stack blocks with no gaps."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Basic Tower (3D)",
+      "enable_visualize": true,
+      "multiblock": {
+        "mapping": {
+          "T": "radiotowers:antenna_tip",
+          "A": "radiotowers:antenna_segment",
+          "0": "radiotowers:radio_transmitter[powered=true]",
+          "S": "minecraft:stone_bricks"
+        },
+        "pattern": [
+          [
+            "   ",
+            " T ",
+            "   "
+          ],
+          [
+            "   ",
+            " A ",
+            "   "
+          ],
+          [
+            "   ",
+            " A ",
+            "   "
+          ],
+          [
+            "   ",
+            " A ",
+            "   "
+          ],
+          [
+            "   ",
+            " 0 ",
+            "   "
+          ],
+          [
+            "SSS",
+            "SSS",
+            "SSS"
+          ]
+        ],
+        "symmetrical": true
+      },
+      "text": "The default maximum is $(l)128 segments$() (configurable). Range = 150 + 80 per segment; the tip multiplies the result by 1.35. The default internal battery stores 50,000 FE and uses 10 FE/t + 2 FE/t per segment, drained once per second. Without enough energy the tower powers down. Redstone can control power."
+    }
+  ]
+}

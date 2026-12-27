@@ -1,0 +1,27 @@
+{
+  "name": "Consola, mando y reproducción",
+  "icon": "radiotowers:cassette_tape",
+  "category": "radiotowers:features",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "title": "Biblioteca y cola interactiva",
+      "text": "Haz clic derecho en el Transmisor para abrir la consola. En la pestaña Canciones verás todos los archivos MP3, WAV, OGG o M4A de config/radiotowers/audio/: haz clic en cualquiera para reproducirlo al momento o pulsa '+' para añadirlo a la cola. En la pestaña Cola puedes saltar a cualquier pista, reordenarlas, volver a las anteriores y activar el modo de bucle."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Mando Remoto de Antena",
+      "text": "Haz clic derecho con el $(item)Mando Remoto$() sobre tu Transmisor para enlazarlo. Después podrás abrir su consola a distancia (clic derecho o tecla $(l)K$()) dentro del alcance de la torre, o usar Mayús + clic derecho para pausar/reanudar o encender/apagar al instante."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "YouTube y herramientas",
+      "text": "En la pestaña YouTube / URL pega un enlace de vídeo o de lista de reproducción (hasta 50 pistas). Si el servidor no tiene yt-dlp o FFmpeg y allowAutoDownloadTools está activado, los descarga automáticamente en config/radiotowers/bin/. Simple Voice Chat debe estar activo para escuchar las emisiones."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Comandos y casetes",
+      "text": "/radio list, play, stream, queue, nowplaying, skip, clearqueue y stop controlan la reproducción por comandos. Sujeta un casete y ejecuta /radio record <archivo/URL> [título], después haz clic derecho con él sobre un transmisor para encolarlo en la emisora."
+    }
+  ]
+}

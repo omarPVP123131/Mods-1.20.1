@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " T ",
+    "ERE",
+    "IGI"
+  ],
+  "key": {
+    "T": {
+      "item": "radiotowers:antenna_tip"
+    },
+    "E": {
+      "item": "minecraft:ender_pearl"
+    },
+    "R": {
+      "item": "radiotowers:portable_radio"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "G": {
+      "item": "minecraft:gold_ingot"
+    }
+  },
+  "result": {
+    "id": "radiotowers:remote_control",
+    "count": 1
+  }
+}

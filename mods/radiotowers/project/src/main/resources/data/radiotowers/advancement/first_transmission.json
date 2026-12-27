@@ -1,0 +1,35 @@
+{
+  "parent": "radiotowers:root",
+  "display": {
+    "description": {
+      "translate": "advancements.radiotowers.first_transmission.description"
+    },
+    "icon": {
+      "count": 1,
+      "id": "radiotowers:radio_transmitter"
+    },
+    "title": {
+      "translate": "advancements.radiotowers.first_transmission.title"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "placed_transmitter": {
+      "conditions": {
+        "location": [
+          {
+            "block": "radiotowers:radio_transmitter",
+            "condition": "minecraft:block_state_property"
+          }
+        ]
+      },
+      "trigger": "minecraft:placed_block"
+    }
+  },
+  "requirements": [
+    [
+      "placed_transmitter"
+    ]
+  ],
+  "sends_telemetry_event": true
+}
