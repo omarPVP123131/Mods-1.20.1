@@ -85,11 +85,20 @@ jobs:
           retention-days: 14
 
   smoke-server:
+    name: smoke-server (${{ matrix.nombre }})
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nombre: con-ldl
+            downloads: mods/ars-nouveau/test-server/downloads.txt
+          - nombre: sin-ldl
+            downloads: mods/ars-nouveau/test-server/downloads-sin-ldl.txt
     concurrency:
-      group: smoke-ars-nouveau
+      group: smoke-ars-nouveau-${{ matrix.nombre }}
       cancel-in-progress: false
     steps:
       - name: Checkout de este repo (lista de descargas + scripts)
@@ -105,9 +114,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: server-test/mods
-          key: mods-ars-smoke-${{ hashFiles('mods/ars-nouveau/test-server/downloads.txt') }}
+          key: mods-ars-smoke-${{ matrix.nombre }}-${{ hashFiles('mods/ars-nouveau/test-server/downloads.txt', 'mods/ars-nouveau/test-server/downloads-sin-ldl.txt') }}
           restore-keys: |
-            mods-ars-smoke-
+            mods-ars-smoke-${{ matrix.nombre }}-
 
       - name: Bajar el Ars parcheado del job build (misma corrida)
         uses: actions/download-artifact@v4
@@ -134,7 +143,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p server-test/mods
-          grep -vE '^[[:space:]]*(#|$)' "$MOD_DIR/test-server/downloads.txt" | while read -r url; do
+          grep -vE '^[[:space:]]*(#|$)' "${{ matrix.downloads }}" | while read -r url; do
             base="$(basename "$url")"
             # rutas con %2B: el nombre en disco debe ser el real del jar
             base="$(printf '%s' "$base" | sed 's/%2B/+/g; s/%2b/+/g')"
@@ -193,7 +202,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ars-nouveau-server-log
+          name: ars-nouveau-server-log-${{ matrix.nombre }}
           path: server-test/server.log
           if-no-files-found: warn
           retention-days: 14

@@ -51,3 +51,13 @@ combo. El log completo queda como artifact `ars-nouveau-server-log`.
 Nota: es un servidor *dedicated*; los mods de cliente (dynamic lights) se
 incluyen para ejercitar la resolución de módulos, que es donde ocurría el
 crash. La luz en pantalla solo se valida en cliente (instancia aislada local).
+
+El job corre como **matriz** con dos variantes:
+
+- `con-ldl`: la lista completa de `test-server/downloads.txt`.
+- `sin-ldl`: la lista `test-server/downloads-sin-ldl.txt` (sin
+  LambDynamicLights ni Sable Dynamic Lights) para ejercitar el fallback de
+  luz propio de Ars cuando LDL no está presente — el escenario de un pack
+  con SDL en vez de LDL.
+
+Cada variante sube su log como artifact `ars-nouveau-server-log-<variante>`.
