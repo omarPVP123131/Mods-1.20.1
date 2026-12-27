@@ -11,7 +11,7 @@ Convenciones completas: [`docs/CONVENCIONES.md`](docs/CONVENCIONES.md).
 
 | Mod | Carpeta | Workflow | Estado |
 |---|---|---|---|
-| Ars Nouveau (1.21.1) | [`mods/ars-nouveau/`](mods/ars-nouveau/) | `build-ars-nouveau.yml` (jobs build → smoke-server) | ✅ Compila en CI, el jar ya no embebe el API y el smoke test en matriz (`con-ldl` / `sin-ldl`) levanta el servidor dedicado hasta `Done` en ambas variantes ([corrida 52157703728](https://github.com/omarPVP123131/Mods-1.20.1/actions/runs/52157703728)). Las dependencias de LDL van como `type="optional"`, así que el mod también arranca en packs sin LDL (p. ej. con SDL), usando su luz propia. Queda pendiente solo la luz en cliente (instancia aislada local). |
+| Ars Nouveau (1.21.1) | [`mods/ars-nouveau/`](mods/ars-nouveau/) | `build-ars-nouveau.yml` (jobs build → smoke-server) | ✅ Compila en CI, el jar ya no embebe el API y el smoke test en matriz (`con-ldl` / `sin-ldl`) levanta el servidor dedicado hasta `Done` en ambas variantes ([corrida 52157703728](https://github.com/omarPVP123131/Mods-1.20.1/actions/runs/52157703728)). Las dependencias de LDL van como `type="optional"`, así que el mod también arranca en packs sin LDL (p. ej. con SDL), usando su luz propia. Probado en cliente real con el pack del autor (SDL, sin LDL): arranca, entra al mundo y cierra limpio. Pendiente solo la revisión visual de la luz. |
 
 ## Cómo funciona cada workflow
 
