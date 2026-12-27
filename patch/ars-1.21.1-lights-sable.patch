@@ -1,0 +1,379 @@
+diff --git a/build.gradle b/build.gradle
+index 272840e..ccd9b8f 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -193,11 +193,11 @@ dependencies {
+             attribute(mappingsAttribute, "mojmap")
+         }
+     }
+-    jarJar("dev.lambdaurora.lambdynamiclights:lambdynamiclights-api:${lambdynamiclights_version}") {
+-        attributes {
+-            attribute(mappingsAttribute, "mojmap")
+-        }
+-    }
++    // NOTE: the LambDynamicLights API is compileOnly on purpose. It is provided at runtime by the
++    //   actual LambDynamicLights mods (lambdynlights_api + lambdynlights_runtime), e.g. pulled in by
++    //   Sable Dynamic Lights. Bundling it here via jarJar creates a second `lambdynlights_api` module
++    //   next to the runtime's own copy, which crashes NeoForge's module resolution
++    //   (ResolutionException: two modules export dev.lambdaurora.lambdynlights.api.*).
+     localRuntime "curse.maven:create-328085:7963363"
+ //    localRuntime "maven.modrinth:spark:1.10.124-neoforge-1.21.1"
+     localRuntime "dev.emi:emi-neoforge:${emi_version}"
+diff --git a/gradle.properties b/gradle.properties
+index 92293e8..bfaf392 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -25,5 +25,5 @@ curios_version=9.3.1
+ nuggets_version=1.1.0.48
+ geckolib_version=4.6.6
+ caelus_version=7.0.0+1.21
+-lambdynamiclights_version=4.5.1+1.21.1
++lambdynamiclights_version=4.8.12+1.21.1
+ sable_version=2.0.5
+diff --git a/src/main/java/com/hollingsworth/arsnouveau/api/event/FadeLightTimedEvent.java b/src/main/java/com/hollingsworth/arsnouveau/api/event/FadeLightTimedEvent.java
+index 9bf6449..4f8807a 100644
+--- a/src/main/java/com/hollingsworth/arsnouveau/api/event/FadeLightTimedEvent.java
++++ b/src/main/java/com/hollingsworth/arsnouveau/api/event/FadeLightTimedEvent.java
+@@ -3,7 +3,6 @@ package com.hollingsworth.arsnouveau.api.event;
+ import com.hollingsworth.arsnouveau.common.light.DynamLightUtil;
+ import com.hollingsworth.arsnouveau.common.light.LambDynamicLight;
+ import com.hollingsworth.arsnouveau.common.light.LightManager;
+-import dev.lambdaurora.lambdynlights.api.behavior.DynamicLightBehavior;
+ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.renderer.LevelRenderer;
+@@ -16,12 +15,11 @@ import net.minecraft.world.phys.Vec3;
+ import org.jetbrains.annotations.NotNull;
+ import org.jetbrains.annotations.Range;
+ 
+-public class FadeLightTimedEvent implements ITimedEvent, LambDynamicLight, DynamicLightBehavior {
++public class FadeLightTimedEvent implements ITimedEvent, LambDynamicLight {
+     protected int luminance = 0;
+     private int lastLuminance = 0;
+     private LongOpenHashSet lambdynlights$trackedLitChunkPos = new LongOpenHashSet();
+ 
+-    private final BoundingBox box;
+     public final Vec3 targetPos;
+     public
+     int ticksLeft;
+@@ -30,10 +28,6 @@ public class FadeLightTimedEvent implements ITimedEvent, LambDynamicLight, Dynam
+     Level level;
+ 
+     public FadeLightTimedEvent(Level level, Vec3 pos, int duration, int startLuminance) {
+-        this.box = new BoundingBox(
+-                Mth.floor(pos.x),  Mth.floor(pos.y),  Mth.floor(pos.z),
+-                Mth.ceil(pos.x),  Mth.ceil(pos.y),  Mth.ceil(pos.z)
+-        );
+         this.targetPos = pos;
+         ticksLeft = duration;
+         this.starterTicks = duration;
+@@ -45,25 +39,24 @@ public class FadeLightTimedEvent implements ITimedEvent, LambDynamicLight, Dynam
+     public void tick(boolean serverSide) {
+         if (serverSide) return;
+ 
+-        var context = LightManager.dynamicLightsContext;
+-        if (context == null) {
+-            // We do not want to update the entity on the server.
++        if (!LightManager.ldlLoaded) {
++            // Built-in fallback engine. We do not want to update the light on the server.
+             if (!LightManager.shouldUpdateDynamicLight()) {
+                 luminance = 0;
+-            } else if (LightManager.shouldUpdateDynamicLight()) {
+-                if (this.isExpired()) {
+-                    this.ars_nouveau$setDynamicLightEnabled(false);
+-                } else {
+-                    this.ars_nouveau$dynamicLightTick();
+-                    LightManager.updateTracking(this);
+-                }
++            } else if (this.isExpired()) {
++                this.ars_nouveau$setDynamicLightEnabled(false);
++            } else {
++                this.ars_nouveau$dynamicLightTick();
++                LightManager.updateTracking(this);
+             }
+         } else {
++            // LambDynamicLights drives this event through its DynamicLightBehavior adapter
++            // (see LdlFadeLightBehavior); here we only advance the fade.
+             this.ars_nouveau$dynamicLightTick();
+         }
+ 
+         ticksLeft--;
+-        if (ticksLeft <= 0 && context == null) {
++        if (ticksLeft <= 0 && !LightManager.ldlLoaded) {
+             this.ars_nouveau$setDynamicLightEnabled(false);
+         }
+     }
+@@ -165,37 +158,8 @@ public class FadeLightTimedEvent implements ITimedEvent, LambDynamicLight, Dynam
+             }
+     }
+ 
+-    //region LambDynamicLights
+-    @Override
+-    public @Range(from = 0L, to = 15L) double lightAtPos(BlockPos pos, double falloffRatio) {
+-        double dx = pos.getX() - this.targetPos.x + 0.5;
+-        double dy = pos.getY() - this.targetPos.y + 0.5;
+-        double dz = pos.getZ() - this.targetPos.z + 0.5;
+-
+-        double distanceSquared = dx * dx + dy * dy + dz * dz;
+-
+-        // Ensure 1:1 with the base mod.
+-        return LightManager.maxDynamicLightLevel(distanceSquared, 0, this.luminance);
+-    }
+-
+-    @Override
+-    public @NotNull BoundingBox getBoundingBox() {
+-        return this.box;
+-    }
+-
+-    @Override
+-    public boolean hasChanged() {
+-        if (this.lastLuminance != this.luminance) {
+-            this.lastLuminance = this.luminance;
+-            return true;
+-        } else {
+-            return false;
+-        }
+-    }
++    // The DynamicLightBehavior implementation lives in
++    // com.hollingsworth.arsnouveau.common.light.LdlFadeLightBehavior so this class stays
++    // loadable when the LambDynamicLights runtime (and its API) is not installed.
+ 
+-    @Override
+-    public boolean isRemoved() {
+-        return this.isExpired();
+-    }
+-    //endregion
+ }
+diff --git a/src/main/java/com/hollingsworth/arsnouveau/common/light/LambDynamicLightsInitializer.java b/src/main/java/com/hollingsworth/arsnouveau/common/light/LambDynamicLightsInitializer.java
+index aebcadf..18defdb 100644
+--- a/src/main/java/com/hollingsworth/arsnouveau/common/light/LambDynamicLightsInitializer.java
++++ b/src/main/java/com/hollingsworth/arsnouveau/common/light/LambDynamicLightsInitializer.java
+@@ -24,9 +24,16 @@ public class LambDynamicLightsInitializer implements DynamicLightsInitializer {
+             ArsNouveau.prefix("starbuncle"), StarbuncleEntityLuminance.CODEC
+     );
+ 
++    /**
++     * The live LDL context. Only touched when the LambDynamicLights runtime is installed
++     * (this class is only ever loaded by LDL, via the yumi:entrypoints declaration).
++     */
++    public static DynamicLightsContext context = null;
++
+     @Override
+     public void onInitializeDynamicLights(DynamicLightsContext context) {
+-        LightManager.dynamicLightsContext = context;
++        LambDynamicLightsInitializer.context = context;
++        LightManager.ldlLoaded = true;
+     }
+ 
+     @SuppressWarnings({"removal", "UnstableApiUsage"})
+diff --git a/src/main/java/com/hollingsworth/arsnouveau/common/light/LdlFadeLightBehavior.java b/src/main/java/com/hollingsworth/arsnouveau/common/light/LdlFadeLightBehavior.java
+new file mode 100644
+index 0000000..df4ec73
+--- /dev/null
++++ b/src/main/java/com/hollingsworth/arsnouveau/common/light/LdlFadeLightBehavior.java
+@@ -0,0 +1,66 @@
++package com.hollingsworth.arsnouveau.common.light;
++
++import com.hollingsworth.arsnouveau.api.event.FadeLightTimedEvent;
++import dev.lambdaurora.lambdynlights.api.behavior.DynamicLightBehavior;
++import net.minecraft.core.BlockPos;
++import net.minecraft.util.Mth;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.phys.Vec3;
++import org.jetbrains.annotations.NotNull;
++import org.jetbrains.annotations.Range;
++
++/**
++ * LambDynamicLights {@link DynamicLightBehavior} adapter for {@link FadeLightTimedEvent}.
++ * <p>
++ * Kept in its own class so that {@code FadeLightTimedEvent} (and everything that references it)
++ * stays loadable when the LambDynamicLights runtime is not installed: this class is only ever
++ * instantiated after {@link LightManager#ldlLoaded} has been set by
++ * {@link LambDynamicLightsInitializer}, i.e. when the LDL API is guaranteed to be present
++ * (provided at runtime by {@code lambdynlights_api}, e.g. pulled in by Sable Dynamic Lights).
++ * Ars no longer bundles the API itself, which used to split-package against LDL's own module.
++ */
++public class LdlFadeLightBehavior extends FadeLightTimedEvent implements DynamicLightBehavior {
++
++    private final BoundingBox box;
++    private int lastBehaviorLuminance = 0;
++
++    public LdlFadeLightBehavior(Level level, Vec3 pos, int duration, int startLuminance) {
++        super(level, pos, duration, startLuminance);
++        this.box = new BoundingBox(
++                Mth.floor(pos.x), Mth.floor(pos.y), Mth.floor(pos.z),
++                Mth.ceil(pos.x), Mth.ceil(pos.y), Mth.ceil(pos.z)
++        );
++    }
++
++    @Override
++    public @Range(from = 0L, to = 15L) double lightAtPos(BlockPos pos, double falloffRatio) {
++        double dx = pos.getX() - this.targetPos.x + 0.5;
++        double dy = pos.getY() - this.targetPos.y + 0.5;
++        double dz = pos.getZ() - this.targetPos.z + 0.5;
++
++        double distanceSquared = dx * dx + dy * dy + dz * dz;
++
++        // Ensure 1:1 with the base (fallback) engine.
++        return LightManager.maxDynamicLightLevel(distanceSquared, 0, this.ars_nouveau$getLuminance());
++    }
++
++    @Override
++    public @NotNull BoundingBox getBoundingBox() {
++        return this.box;
++    }
++
++    @Override
++    public boolean hasChanged() {
++        int current = this.ars_nouveau$getLuminance();
++        if (this.lastBehaviorLuminance != current) {
++            this.lastBehaviorLuminance = current;
++            return true;
++        }
++        return false;
++    }
++
++    @Override
++    public boolean isRemoved() {
++        return this.isExpired();
++    }
++}
+diff --git a/src/main/java/com/hollingsworth/arsnouveau/common/light/LightManager.java b/src/main/java/com/hollingsworth/arsnouveau/common/light/LightManager.java
+index a04b2ac..853e3af 100644
+--- a/src/main/java/com/hollingsworth/arsnouveau/common/light/LightManager.java
++++ b/src/main/java/com/hollingsworth/arsnouveau/common/light/LightManager.java
+@@ -3,7 +3,6 @@ package com.hollingsworth.arsnouveau.common.light;
+ import com.hollingsworth.arsnouveau.ArsNouveau;
+ import com.hollingsworth.arsnouveau.setup.config.Config;
+ import com.hollingsworth.arsnouveau.setup.registry.ModEntities;
+-import dev.lambdaurora.lambdynlights.api.DynamicLightsContext;
+ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+ import net.minecraft.client.renderer.LevelRenderer;
+ import net.minecraft.core.BlockPos;
+@@ -33,7 +32,14 @@ public class LightManager {
+     public static int lastUpdateCount = 0;
+     private static final Map<EntityType<?>, List<Function<?, Integer>>> LIGHT_REGISTRY = new HashMap<>();
+ 
+-    public static DynamicLightsContext dynamicLightsContext = null;
++    /**
++     * Set to true by {@code LambDynamicLightsInitializer} once the LambDynamicLights runtime has
++     * initialized our entrypoint. When true, LDL owns all dynamic lighting and Ars' built-in
++     * fallback engine below stays off. A plain boolean (instead of holding the LDL
++     * {@code DynamicLightsContext}) keeps this always-loaded class free of LDL API types, so the
++     * game still boots when no LDL runtime is installed at all.
++     */
++    public static volatile boolean ldlLoaded = false;
+ 
+     public static void init() {
+ 
+@@ -377,14 +383,14 @@ public class LightManager {
+     }
+ 
+     public static boolean shouldUpdateDynamicLight() {
+-        return dynamicLightsContext == null && Config.DYNAMIC_LIGHTS_ENABLED != null && Config.DYNAMIC_LIGHTS_ENABLED.get();
++        return !ldlLoaded && Config.DYNAMIC_LIGHTS_ENABLED != null && Config.DYNAMIC_LIGHTS_ENABLED.get();
+     }
+ 
+     public static void toggleLightsAndConfig(boolean enabled) {
+         Config.DYNAMIC_LIGHTS_ENABLED.set(enabled);
+         Config.DYNAMIC_LIGHTS_ENABLED.save();
+ 
+-        if (dynamicLightsContext != null) return;
++        if (ldlLoaded) return;
+         if (!enabled) {
+             clearLightSources();
+         }
+diff --git a/src/main/java/com/hollingsworth/arsnouveau/common/mixin/light/LightEntityMixin.java b/src/main/java/com/hollingsworth/arsnouveau/common/mixin/light/LightEntityMixin.java
+index 8ec13f5..2a542dc 100644
+--- a/src/main/java/com/hollingsworth/arsnouveau/common/mixin/light/LightEntityMixin.java
++++ b/src/main/java/com/hollingsworth/arsnouveau/common/mixin/light/LightEntityMixin.java
+@@ -4,6 +4,8 @@ import com.hollingsworth.arsnouveau.api.event.EventQueue;
+ import com.hollingsworth.arsnouveau.api.event.FadeLightTimedEvent;
+ import com.hollingsworth.arsnouveau.common.light.DynamLightUtil;
+ import com.hollingsworth.arsnouveau.common.light.LambDynamicLight;
++import com.hollingsworth.arsnouveau.common.light.LambDynamicLightsInitializer;
++import com.hollingsworth.arsnouveau.common.light.LdlFadeLightBehavior;
+ import com.hollingsworth.arsnouveau.common.light.LightManager;
+ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+ import net.minecraft.client.Minecraft;
+@@ -107,8 +109,15 @@ public abstract class LightEntityMixin implements LambDynamicLight {
+     public void removed(CallbackInfo ci) {
+         if (this.level.isClientSide()) {
+             this.ars_nouveau$setDynamicLightEnabled(false);
+-            if (ars_nouveau$luminance > 0)
+-                EventQueue.getClientQueue().addEvent(new FadeLightTimedEvent(this.level(), this.position(), 8, ars_nouveau$luminance));
++            if (ars_nouveau$luminance > 0) {
++                if (LightManager.ldlLoaded && LambDynamicLightsInitializer.context != null) {
++                    var event = new LdlFadeLightBehavior(this.level(), this.position(), 8, ars_nouveau$luminance);
++                    EventQueue.getClientQueue().addEvent(event);
++                    LambDynamicLightsInitializer.context.dynamicLightBehaviorManager().add(event);
++                } else {
++                    EventQueue.getClientQueue().addEvent(new FadeLightTimedEvent(this.level(), this.position(), 8, ars_nouveau$luminance));
++                }
++            }
+         }
+     }
+ 
+diff --git a/src/main/java/com/hollingsworth/arsnouveau/common/network/PacketAddFadingLight.java b/src/main/java/com/hollingsworth/arsnouveau/common/network/PacketAddFadingLight.java
+index 0f6a640..4acbaf6 100644
+--- a/src/main/java/com/hollingsworth/arsnouveau/common/network/PacketAddFadingLight.java
++++ b/src/main/java/com/hollingsworth/arsnouveau/common/network/PacketAddFadingLight.java
+@@ -3,6 +3,8 @@ package com.hollingsworth.arsnouveau.common.network;
+ import com.hollingsworth.arsnouveau.ArsNouveau;
+ import com.hollingsworth.arsnouveau.api.event.EventQueue;
+ import com.hollingsworth.arsnouveau.api.event.FadeLightTimedEvent;
++import com.hollingsworth.arsnouveau.common.light.LambDynamicLightsInitializer;
++import com.hollingsworth.arsnouveau.common.light.LdlFadeLightBehavior;
+ import com.hollingsworth.arsnouveau.common.light.LightManager;
+ import com.hollingsworth.arsnouveau.setup.config.Config;
+ import net.minecraft.client.Minecraft;
+@@ -57,13 +59,17 @@ public class PacketAddFadingLight extends AbstractPacket {
+ 
+     private static class Handle {
+         public static void handle(PacketAddFadingLight packet, Minecraft minecraft, Player player) {
+-            if (LightManager.shouldUpdateDynamicLight() || LightManager.dynamicLightsContext != null) {
+-                var event = new FadeLightTimedEvent(minecraft.level, new Vec3(packet.x, packet.y, packet.z), Config.TOUCH_LIGHT_DURATION.get(), Config.TOUCH_LIGHT_LUMINANCE.get());
++            if (LightManager.ldlLoaded) {
++                // LambDynamicLights owns dynamic lighting: register the behavior adapter with it.
++                var event = new LdlFadeLightBehavior(minecraft.level, new Vec3(packet.x, packet.y, packet.z), Config.TOUCH_LIGHT_DURATION.get(), Config.TOUCH_LIGHT_LUMINANCE.get());
+                 EventQueue.getClientQueue().addEvent(event);
+-
+-                if (LightManager.dynamicLightsContext != null) {
+-                    LightManager.dynamicLightsContext.dynamicLightBehaviorManager().add(event);
++                if (LambDynamicLightsInitializer.context != null) {
++                    LambDynamicLightsInitializer.context.dynamicLightBehaviorManager().add(event);
+                 }
++            } else if (LightManager.shouldUpdateDynamicLight()) {
++                // Built-in fallback engine (no LambDynamicLights runtime installed).
++                var event = new FadeLightTimedEvent(minecraft.level, new Vec3(packet.x, packet.y, packet.z), Config.TOUCH_LIGHT_DURATION.get(), Config.TOUCH_LIGHT_LUMINANCE.get());
++                EventQueue.getClientQueue().addEvent(event);
+             }
+         }
+     }
+diff --git a/src/main/resources/META-INF/neoforge.mods.toml b/src/main/resources/META-INF/neoforge.mods.toml
+index 175ccc6..f293fbb 100644
+--- a/src/main/resources/META-INF/neoforge.mods.toml
++++ b/src/main/resources/META-INF/neoforge.mods.toml
+@@ -41,6 +41,22 @@ license="GNU GENERAL PUBLIC LICENSE"
+     versionRange="[4.2.1,)"
+     ordering="AFTER"
+     side="BOTH"
++# LambDynamicLights is OPTIONAL: when present (directly, or pulled in by Sable Dynamic Lights)
++# it owns dynamic lighting through our yumi:entrypoints initializer. The API classes are NOT
++# bundled with Ars anymore (that split-packaged against LDL's own lambdynlights_api module);
++# they are provided by these mods at runtime. When absent, Ars' built-in fallback engine runs.
++[[dependencies.ars_nouveau]]
++    modId="lambdynlights_api"
++    mandatory=false
++    versionRange="[4.8.10+1.21.1,)"
++    ordering="AFTER"
++    side="CLIENT"
++[[dependencies.ars_nouveau]]
++    modId="lambdynlights_runtime"
++    mandatory=false
++    versionRange="[4.8.10+1.21.1,)"
++    ordering="AFTER"
++    side="CLIENT"
+ [[mixins]]
+     config="ars_nouveau.mixins.json"
+ 
