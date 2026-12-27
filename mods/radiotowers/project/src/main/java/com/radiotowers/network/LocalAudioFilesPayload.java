@@ -20,7 +20,7 @@ public record LocalAudioFilesPayload(BlockPos pos, List<String> files) implement
 
     public static final StreamCodec<ByteBuf, LocalAudioFilesPayload> STREAM_CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, LocalAudioFilesPayload::pos,
-            ByteBufCodecs.stringUtf8(1024).apply(ByteBufCodecs.list(128)), LocalAudioFilesPayload::files,
+            ByteBufCodecs.stringUtf8(1024).apply(ByteBufCodecs.list(512)), LocalAudioFilesPayload::files,
             LocalAudioFilesPayload::new
     );
 

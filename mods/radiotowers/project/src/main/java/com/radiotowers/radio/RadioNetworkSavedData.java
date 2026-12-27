@@ -26,11 +26,17 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class RadioNetworkSavedData extends SavedData {
     public static final String DATA_NAME = "radiotowers_network";
-    private static final int FORMAT_VERSION = 1;
+    private static final int FORMAT_VERSION = 2;
+
+    /** Entrada de una playlist guardada por frecuencia (destino + título visible). */
+    public record PlaylistEntry(String target, String label) {}
+
+    public static final int MAX_PLAYLIST_TRACKS = 512;
 
     private final Map<String, RadioNetworkManager.TransmitterNode> transmitters = new ConcurrentHashMap<>();
     private final Map<String, RadioNetworkManager.SpeakerNode> speakers = new ConcurrentHashMap<>();
     private final Map<String, RadioNetworkManager.MicNode> studioMics = new ConcurrentHashMap<>();
+    private final Map<String, List<PlaylistEntry>> playlists = new ConcurrentHashMap<>();
 
     public RadioNetworkSavedData() {
     }
@@ -90,6 +96,26 @@ public final class RadioNetworkSavedData extends SavedData {
                 BlockPos pos = BlockPos.of(entry.getLong("Pos"));
                 RadioNetworkManager.MicNode node = new RadioNetworkManager.MicNode(dimension, pos);
                 data.studioMics.put(RadioNetworkManager.key(dimension, pos), node);
+            }
+        }
+        if (tag.contains("Playlists", Tag.TAG_LIST)) {
+            ListTag list = tag.getList("Playlists", Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag entry = list.getCompound(i);
+                String key = entry.getString("Key");
+                if (key == null || key.isBlank()) continue;
+                List<PlaylistEntry> tracks = new ArrayList<>();
+                if (entry.contains("Tracks", Tag.TAG_LIST)) {
+                    ListTag trackList = entry.getList("Tracks", Tag.TAG_COMPOUND);
+                    for (int j = 0; j < trackList.size() && tracks.size() < MAX_PLAYLIST_TRACKS; j++) {
+                        CompoundTag track = trackList.getCompound(j);
+                        String target = track.getString("Target");
+                        if (target == null || target.isBlank()) continue;
+                        String label = track.getString("Label");
+                        tracks.add(new PlaylistEntry(target, label == null ? "" : label));
+                    }
+                }
+                if (!tracks.isEmpty()) data.playlists.put(key, List.copyOf(tracks));
             }
         }
         return data;
@@ -154,6 +180,65 @@ public final class RadioNetworkSavedData extends SavedData {
         if (studioMics.remove(RadioNetworkManager.key(dim, pos)) != null) setDirty();
     }
 
+    /** Clave de playlist: frecuencia normalizada con un decimal (98.5). */
+    public static String playlistKey(double frequency) {
+        return String.format(java.util.Locale.ROOT, "%.1f", RadioNetworkManager.normalizeFreq(frequency));
+    }
+
+    public synchronized void savePlaylist(double frequency, List<PlaylistEntry> tracks) {
+        String key = playlistKey(frequency);
+        List<PlaylistEntry> clean = new ArrayList<>();
+        if (tracks != null) {
+            for (PlaylistEntry track : tracks) {
+                if (clean.size() >= MAX_PLAYLIST_TRACKS) break;
+                if (track == null || track.target() == null || track.target().isBlank()) continue;
+                String label = track.label() == null ? "" : track.label();
+                clean.add(new PlaylistEntry(track.target().trim(), label));
+            }
+        }
+        if (clean.isEmpty()) {
+            removePlaylistInternal(key);
+            return;
+        }
+        List<PlaylistEntry> previous = playlists.put(key, List.copyOf(clean));
+        if (!clean.equals(previous)) setDirty();
+    }
+
+    public List<PlaylistEntry> getPlaylist(double frequency) {
+        List<PlaylistEntry> saved = playlists.get(playlistKey(frequency));
+        return saved == null ? List.of() : saved;
+    }
+
+    public synchronized boolean deletePlaylist(double frequency) {
+        return removePlaylistInternal(playlistKey(frequency));
+    }
+
+    private boolean removePlaylistInternal(String key) {
+        if (playlists.remove(key) != null) {
+            setDirty();
+            return true;
+        }
+        return false;
+    }
+
+    /** Frecuencias con playlist guardada, ordenadas. */
+    public List<Double> playlistFrequencies() {
+        List<Double> Frequencies = new ArrayList<>();
+        for (String key : playlists.keySet()) {
+            try {
+                Frequencies.add(Double.parseDouble(key));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        Frequencies.sort(Double::compareTo);
+        return Frequencies;
+    }
+
+    public int playlistSize(double frequency) {
+        List<PlaylistEntry> saved = playlists.get(playlistKey(frequency));
+        return saved == null ? 0 : saved.size();
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt("Version", FORMAT_VERSION);
@@ -192,6 +277,24 @@ public final class RadioNetworkSavedData extends SavedData {
             micList.add(entry);
         }
         tag.put("StudioMics", micList);
+
+        List<String> playlistKeys = new ArrayList<>(playlists.keySet());
+        playlistKeys.sort(String::compareTo);
+        ListTag playlistList = new ListTag();
+        for (String key : playlistKeys) {
+            CompoundTag entry = new CompoundTag();
+            entry.putString("Key", key);
+            ListTag trackList = new ListTag();
+            for (PlaylistEntry track : playlists.getOrDefault(key, List.of())) {
+                CompoundTag trackTag = new CompoundTag();
+                trackTag.putString("Target", track.target());
+                trackTag.putString("Label", track.label());
+                trackList.add(trackTag);
+            }
+            entry.put("Tracks", trackList);
+            playlistList.add(entry);
+        }
+        tag.put("Playlists", playlistList);
         return tag;
     }
 }

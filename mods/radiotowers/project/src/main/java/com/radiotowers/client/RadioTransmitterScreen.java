@@ -2,6 +2,7 @@ package com.radiotowers.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.radiotowers.RadioTowersConfig;
+import com.radiotowers.item.CassetteTapeItem;
 import com.radiotowers.network.OpenRadioScreenPayload;
 import com.radiotowers.network.RadioActionPayload;
 import com.radiotowers.network.StationStatePayload;
@@ -46,6 +47,10 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private boolean remote;
     private StationStatePayload.Link link = StationStatePayload.Link.TOWER;
     private int remoteDistance;
+    private boolean shuffle;
+    private int positionSeconds = -1;
+    private int durationSeconds = -1;
+    private String lastError = "";
 
     private List<String> queue = List.of();
     private List<String> localFiles;
@@ -69,6 +74,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private RadioButton skipButton;
     private RadioButton stopButton;
     private RadioButton loopButton;
+    private RadioButton shuffleButton;
 
     private RadioButton tabSongsButton;
     private RadioButton tabQueueButton;
@@ -79,6 +85,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private RadioButton clearQueueButton;
     private RadioButton playLinkButton;
     private RadioButton enqueueLinkButton;
+    private RadioButton searchLinkButton;
 
     private final List<AbstractWidget> songWidgets = new ArrayList<>();
     private final List<AbstractWidget> queueWidgets = new ArrayList<>();
@@ -116,19 +123,6 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         }
     }
 
-    private static boolean streamsEnabled() {
-        try {
-            return RadioTowersConfig.ALLOW_STREAMS.get();
-        } catch (RuntimeException ignored) {
-            return true;
-        }
-    }
-
-    /** Enlaces web en general: YouTube o streams directos/SoundCloud segun la configuracion del servidor. */
-    private static boolean linksEnabled() {
-        return youtubeEnabled() || streamsEnabled();
-    }
-
     @Override
     protected void init() {
         super.init();
@@ -163,6 +157,10 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         loopButton = addRenderableWidget(new RadioButton(left + 284, top + 84, 74, 14, "", RadioButton.Style.GHOST,
                 b -> send(RadioActionPayload.Action.CYCLE_LOOP, ""))
                 .tip(RadioText.tr(KEY + "loop.tooltip")));
+
+        shuffleButton = addRenderableWidget(new RadioButton(left + 284, top + 100, 74, 14, "", RadioButton.Style.GHOST,
+                b -> send(RadioActionPayload.Action.TOGGLE_SHUFFLE, ""))
+                .tip(RadioText.tr(KEY + "shuffle.tooltip")));
 
         int ctrlY = top + 101;
         prevButton = addRenderableWidget(new RadioButton(left + 16, ctrlY, 34, 16, "|<", RadioButton.Style.NORMAL,
@@ -257,12 +255,15 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         });
         linkWidgets.add(mediaInput);
 
-        playLinkButton = addRenderableWidget(new RadioButton(left + 16, top + 182, 166, 20, RadioText.tr(KEY + "play_now"),
+        playLinkButton = addRenderableWidget(new RadioButton(left + 16, top + 182, 110, 20, RadioText.tr(KEY + "play_now"),
                 RadioButton.Style.PRIMARY, b -> playMediaInput()).tip(RadioText.tr(KEY + "play_now.tooltip")));
-        enqueueLinkButton = addRenderableWidget(new RadioButton(left + 190, top + 182, 166, 20, RadioText.tr(KEY + "enqueue"),
+        enqueueLinkButton = addRenderableWidget(new RadioButton(left + 130, top + 182, 110, 20, RadioText.tr(KEY + "enqueue"),
                 RadioButton.Style.CYAN, b -> enqueueMediaInput()).tip(RadioText.tr(KEY + "enqueue.tooltip")));
+        searchLinkButton = addRenderableWidget(new RadioButton(left + 244, top + 182, 112, 20, RadioText.tr(KEY + "search_web"),
+                RadioButton.Style.NORMAL, b -> searchMediaInput()).tip(RadioText.tr(KEY + "search_web.tooltip")));
         linkWidgets.add(playLinkButton);
         linkWidgets.add(enqueueLinkButton);
+        linkWidgets.add(searchLinkButton);
 
         addRenderableWidget(new RadioButton(left + 306, top + 240, 56, 16, RadioText.tr(KEY + "done"), RadioButton.Style.NORMAL, b -> {
             sendTransmitterUpdate();
@@ -314,6 +315,10 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         this.remote = state.remote();
         this.link = state.link();
         this.remoteDistance = state.distance();
+        this.shuffle = state.shuffle();
+        this.positionSeconds = state.positionSeconds();
+        this.durationSeconds = state.durationSeconds();
+        this.lastError = state.lastError() == null ? "" : state.lastError();
 
         if (dial != null) {
             dial.setValueExternal(state.frequency());
@@ -379,6 +384,10 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             loopButton.setMessage(RadioText.tr(loopKey));
             loopButton.setStyle(loopMode == 0 ? RadioButton.Style.GHOST : RadioButton.Style.CYAN);
         }
+        if (shuffleButton != null) {
+            shuffleButton.setMessage(RadioText.tr(KEY + (shuffle ? "shuffle.on" : "shuffle.off")));
+            shuffleButton.setStyle(shuffle ? RadioButton.Style.CYAN : RadioButton.Style.GHOST);
+        }
     }
 
     private void refreshSongRows() {
@@ -425,9 +434,12 @@ public class RadioTransmitterScreen extends RadioScreenBase {
 
     private void refreshLinkButtons() {
         String value = mediaValue.trim();
-        boolean ready = !value.isEmpty() && (linksEnabled() || !isUrl(value));
+        boolean ready = !value.isEmpty() && (youtubeEnabled() || !isUrl(value));
         if (playLinkButton != null) playLinkButton.active = ready;
         if (enqueueLinkButton != null) enqueueLinkButton.active = ready;
+        if (searchLinkButton != null) {
+            searchLinkButton.active = youtubeEnabled() && !value.isEmpty() && !isUrl(value);
+        }
     }
 
     private void playSongSlot(int slot) {
@@ -453,7 +465,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         String value = mediaValue.trim();
         if (value.isEmpty()) return;
         boolean url = isUrl(value);
-        if (url && !linksEnabled()) {
+        if (url && !youtubeEnabled()) {
             showFeedback(RadioText.tr(KEY + "youtube.disabled"), true);
             return;
         }
@@ -465,11 +477,23 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private void enqueueMediaInput() {
         String value = mediaValue.trim();
         if (value.isEmpty()) return;
-        if (isUrl(value) && !linksEnabled()) {
+        if (isUrl(value) && !youtubeEnabled()) {
             showFeedback(RadioText.tr(KEY + "youtube.disabled"), true);
             return;
         }
         send(RadioActionPayload.Action.ENQUEUE_MEDIA, value);
+    }
+
+    private void searchMediaInput() {
+        String value = mediaValue.trim();
+        if (value.isEmpty()) return;
+        if (!youtubeEnabled()) {
+            showFeedback(RadioText.tr(KEY + "youtube.disabled"), true);
+            return;
+        }
+        nowPlaying = RadioText.str(KEY + "yt.loading");
+        paused = false;
+        send(RadioActionPayload.Action.SEARCH_YOUTUBE, value);
     }
 
     private void send(RadioActionPayload.Action action, String text) {
@@ -570,6 +594,17 @@ public class RadioTransmitterScreen extends RadioScreenBase {
                 if (pauseW < 0) maxTitleW = 0;
             }
             RadioUi.text(g, font, RadioUi.trim(font, tag.title(), maxTitleW), titleX, top + 87, RadioUi.TEXT);
+        }
+
+        // Progreso de la pista actual o último error de reproducción (visible en la consola).
+        if (!lastError.isEmpty()) {
+            RadioUi.text(g, font, RadioUi.trim(font, lastError, 310), left + 40, top + 107, RadioUi.DANGER);
+        } else if (!nowPlaying.isEmpty() && durationSeconds >= 0) {
+            String progress = CassetteTapeItem.formatDuration(positionSeconds) + " / "
+                    + CassetteTapeItem.formatDuration(durationSeconds);
+            RadioUi.text(g, font, progress, left + 40, top + 107, RadioUi.MUTED);
+        } else if (!nowPlaying.isEmpty() && positionSeconds > 0) {
+            RadioUi.text(g, font, CassetteTapeItem.formatDuration(positionSeconds), left + 40, top + 107, RadioUi.MUTED);
         }
 
         // Contenedor de la pestaña activa

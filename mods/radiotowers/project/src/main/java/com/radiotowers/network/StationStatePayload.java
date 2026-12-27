@@ -26,7 +26,11 @@ public record StationStatePayload(
         double range,
         int loopMode,
         boolean hasHistory,
-        boolean remote
+        boolean remote,
+        String lastError,
+        int positionSeconds,
+        int durationSeconds,
+        boolean shuffle
 ) implements CustomPacketPayload {
 
     public enum Link { NONE, TOWER, REPEATER, DIMENSIONAL }
@@ -54,6 +58,10 @@ public record StationStatePayload(
                 ByteBufCodecs.VAR_INT.encode(buf, p.loopMode);
                 ByteBufCodecs.BOOL.encode(buf, p.hasHistory);
                 ByteBufCodecs.BOOL.encode(buf, p.remote);
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.lastError == null ? "" : p.lastError);
+                ByteBufCodecs.VAR_INT.encode(buf, p.positionSeconds);
+                ByteBufCodecs.VAR_INT.encode(buf, p.durationSeconds);
+                ByteBufCodecs.BOOL.encode(buf, p.shuffle);
             },
             buf -> new StationStatePayload(
                     ByteBufCodecs.DOUBLE.decode(buf),
@@ -71,6 +79,10 @@ public record StationStatePayload(
                     ByteBufCodecs.DOUBLE.decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
                     ByteBufCodecs.BOOL.decode(buf),
+                    ByteBufCodecs.BOOL.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.decode(buf),
+                    Math.max(-1, ByteBufCodecs.VAR_INT.decode(buf)),
+                    Math.max(-1, ByteBufCodecs.VAR_INT.decode(buf)),
                     ByteBufCodecs.BOOL.decode(buf)
             ));
 

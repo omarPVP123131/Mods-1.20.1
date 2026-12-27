@@ -2,7 +2,6 @@ package com.radiotowers;
 
 import com.radiotowers.audio.AudioFileDecoder;
 import com.radiotowers.audio.AudioTargetValidator;
-import com.radiotowers.audio.LavaPlayerBackend;
 import com.radiotowers.audio.DecodedAudio;
 import com.radiotowers.audio.DuckingTracker;
 import com.radiotowers.audio.FrameAssembler;
@@ -34,7 +33,7 @@ class AudioCoreTest {
         assertFalse(AudioTargetValidator.validate("../secret.mp3", tempDir, false).valid());
         assertFalse(AudioTargetValidator.validate("music.flac", tempDir, false).valid());
         assertFalse(AudioTargetValidator.validate("missing.wav", tempDir, false).valid());
-        assertFalse(AudioTargetValidator.validate("https://example.com/song", tempDir, true).valid());
+        assertFalse(AudioTargetValidator.validate("https://example.com/song", tempDir, true, false).valid());
     }
 
     @Test
@@ -65,10 +64,38 @@ class AudioCoreTest {
         assertEquals("message.radiotowers.error.file.not_found", missing.error());
         assertEquals(List.of("missing.mp3"), missing.arguments());
 
-        AudioTargetValidator.Validation invalidYoutube =
-                AudioTargetValidator.validate("https://example.com/song", tempDir, true);
-        assertFalse(invalidYoutube.valid());
-        assertEquals("message.radiotowers.error.url.stream_disabled", invalidYoutube.error()); // 5.2.0: sin streams, un enlace no-YouTube es stream_disabled (antes invalid_youtube)
+        AudioTargetValidator.Validation privateHost =
+                AudioTargetValidator.validate("https://192.168.1.10/song", tempDir, true, true);
+        assertFalse(privateHost.valid());
+        assertEquals("message.radiotowers.error.url.private_host", privateHost.error());
+
+        assertTrue(AudioTargetValidator.validate("https://example.com/song", tempDir, true, true).valid());
+    }
+
+    @Test
+    void validatorAllowsSubfoldersAndNewFormatsButRejectsTraversal() throws Exception {
+        Path sub = Files.createDirectories(tempDir.resolve("rock"));
+        Files.write(sub.resolve("song.flac"), new byte[]{1, 2, 3});
+        Files.write(tempDir.resolve("voice.opus"), new byte[]{1, 2, 3});
+        assertTrue(AudioTargetValidator.validate("rock/song.flac", tempDir, false).valid());
+        assertTrue(AudioTargetValidator.validate("voice.opus", tempDir, false).valid());
+        assertFalse(AudioTargetValidator.validate("rock/../voice.opus", tempDir, false).valid());
+        assertFalse(AudioTargetValidator.validate("/etc/passwd.mp3", tempDir, false).valid());
+        assertFalse(AudioTargetValidator.validate("rock\\song.flac", tempDir, false).valid());
+    }
+
+    @Test
+    void validatorHandlesSearchAndGenericLinks() {
+        assertTrue(AudioTargetValidator.validate("ytsearch5:lofi beats", tempDir, true, true).valid());
+        assertFalse(AudioTargetValidator.validate("ytsearch5:lofi beats", tempDir, false, false).valid());
+        assertFalse(AudioTargetValidator.validate("ytsearch5:   ", tempDir, true, true).valid());
+        assertTrue(AudioTargetValidator.validate("https://soundcloud.com/artist/track", tempDir, false, true).valid());
+        assertFalse(AudioTargetValidator.validate("https://soundcloud.com/artist/track", tempDir, true, false).valid());
+        assertEquals("message.radiotowers.error.url.generic_disabled",
+                AudioTargetValidator.validate("https://soundcloud.com/artist/track", tempDir, true, false).error());
+        assertFalse(AudioTargetValidator.validate("https://192.168.1.10/track", tempDir, true, true).valid());
+        assertFalse(AudioTargetValidator.validate("http://localhost:8080/track", tempDir, true, true).valid());
+        assertFalse(AudioTargetValidator.validate("https://user:pass@example.com/track", tempDir, true, true).valid());
     }
 
     @Test
@@ -228,50 +255,5 @@ class AudioCoreTest {
                 .mapToObj(index -> "Video_" + String.format("%07d", index) + "||Pista " + index)
                 .toList();
         assertEquals(YouTubePlaylistResolver.MAX_TRACKS, YouTubePlaylistResolver.parse(entries).size());
-    }
-
-    @Test
-    void validatorClassifiesStreamsWhenEnabled() {
-        var soundcloud = AudioTargetValidator.validate(
-                "https://soundcloud.com/artist/track", tempDir, false, true);
-        assertTrue(soundcloud.valid());
-        assertEquals(AudioTargetValidator.SourceKind.STREAM, soundcloud.kind());
-        assertFalse(soundcloud.youtube());
-        assertTrue(soundcloud.stream());
-
-        var direct = AudioTargetValidator.validate(
-                "https://radio.example.com/live.mp3", tempDir, true, true);
-        assertTrue(direct.valid());
-        assertEquals(AudioTargetValidator.SourceKind.STREAM, direct.kind());
-
-        // YouTube sigue clasificando como YOUTUBE aunque los streams esten activos.
-        var youtube = AudioTargetValidator.validate(
-                "https://youtu.be/abc123", tempDir, true, true);
-        assertTrue(youtube.valid());
-        assertEquals(AudioTargetValidator.SourceKind.YOUTUBE, youtube.kind());
-        assertTrue(youtube.youtube());
-    }
-
-    @Test
-    void validatorBlocksStreamsWhenDisabled() {
-        var blocked = AudioTargetValidator.validate(
-                "https://soundcloud.com/artist/track", tempDir, true, false);
-        assertFalse(blocked.valid());
-        assertEquals("message.radiotowers.error.url.stream_disabled", blocked.error());
-
-        // La sobrecarga clasica (sin streams) mantiene el comportamiento previo.
-        var legacy = AudioTargetValidator.validate("https://example.com/song", tempDir, true);
-        assertFalse(legacy.valid());
-        assertEquals("message.radiotowers.error.url.stream_disabled", legacy.error());
-    }
-
-    @Test
-    void lavaModeNormalization() {
-        assertEquals("auto", LavaPlayerBackend.normalizeMode(null));
-        assertEquals("auto", LavaPlayerBackend.normalizeMode("  "));
-        assertEquals("auto", LavaPlayerBackend.normalizeMode("cualquier-cosa"));
-        assertEquals("lavaplayer", LavaPlayerBackend.normalizeMode("LavaPlayer"));
-        assertEquals("lavaplayer", LavaPlayerBackend.normalizeMode("lava"));
-        assertEquals("ffmpeg", LavaPlayerBackend.normalizeMode("FFMPEG"));
     }
 }

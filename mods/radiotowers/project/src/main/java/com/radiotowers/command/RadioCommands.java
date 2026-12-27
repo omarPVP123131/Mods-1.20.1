@@ -6,7 +6,9 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.radiotowers.RadioTowersConfig;
 import com.radiotowers.audio.AudioStreamManager;
+import com.radiotowers.audio.AudioStreamManager.TrackRequest;
 import com.radiotowers.audio.AudioTargetValidator;
+import com.radiotowers.audio.YoutubeTools;
 import com.radiotowers.item.CassetteTapeItem;
 import com.radiotowers.util.RadioText;
 import net.minecraft.ChatFormatting;
@@ -18,11 +20,19 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import com.radiotowers.radio.RadioNetworkManager;
+import com.radiotowers.radio.RadioNetworkSavedData;
 import com.radiotowers.voice.RadioVoicechatPlugin;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 public final class RadioCommands {
     private RadioCommands() {}
@@ -202,7 +212,7 @@ public final class RadioCommands {
                         .then(Commands.argument("target", StringArgumentType.string())
                                 .executes(ctx -> {
                                     String target = StringArgumentType.getString(ctx, "target");
-                                    return recordCassette(ctx.getSource(), target, target);
+                                    return recordCassette(ctx.getSource(), target, null);
                                 })
                                 .then(Commands.argument("title", StringArgumentType.greedyString())
                                         .executes(ctx -> recordCassette(
@@ -211,6 +221,109 @@ public final class RadioCommands {
                                                 StringArgumentType.getString(ctx, "title")
                                         ))
                                 )))
+                .then(Commands.literal("recordnow")
+                        .executes(ctx -> recordNowPlaying(ctx.getSource())))
+                .then(Commands.literal("playlist")
+                        .requires(src -> src.hasPermission(2))
+                        .then(Commands.literal("save")
+                                .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                        .executes(ctx -> {
+                                            double freq = RadioNetworkManager.normalizeFreq(
+                                                    DoubleArgumentType.getDouble(ctx, "frequency"));
+                                            List<RadioNetworkSavedData.PlaylistEntry> tracks = new ArrayList<>();
+                                            AudioStreamManager.getCurrentRequest(freq).ifPresent(req ->
+                                                    tracks.add(new RadioNetworkSavedData.PlaylistEntry(req.target(), req.label())));
+                                            for (TrackRequest queued : AudioStreamManager.snapshotQueue(freq)) {
+                                                tracks.add(new RadioNetworkSavedData.PlaylistEntry(queued.target(), queued.label()));
+                                            }
+                                            RadioNetworkSavedData.get(ctx.getSource().getServer()).savePlaylist(freq, tracks);
+                                            int count = tracks.size();
+                                            ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.saved", count, freqText(freq)), false);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("load")
+                                .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                        .executes(ctx -> {
+                                            double freq = RadioNetworkManager.normalizeFreq(
+                                                    DoubleArgumentType.getDouble(ctx, "frequency"));
+                                            List<RadioNetworkSavedData.PlaylistEntry> saved =
+                                                    RadioNetworkSavedData.get(ctx.getSource().getServer()).getPlaylist(freq);
+                                            if (saved.isEmpty()) {
+                                                ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.none", freqText(freq)), false);
+                                                return 0;
+                                            }
+                                            List<TrackRequest> requests = new ArrayList<>();
+                                            for (RadioNetworkSavedData.PlaylistEntry entry : saved) {
+                                                requests.add(new TrackRequest(
+                                                        !AudioStreamManager.sourceOf(entry.target()).equals("local"),
+                                                        entry.target(), entry.label()));
+                                            }
+                                            int added = AudioStreamManager.enqueueRequests(
+                                                    ctx.getSource().getServer(), freq, requests);
+                                            ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.loaded", added, freqText(freq)), false);
+                                            return added;
+                                        })))
+                        .then(Commands.literal("list")
+                                .executes(ctx -> {
+                                    RadioNetworkSavedData data = RadioNetworkSavedData.get(ctx.getSource().getServer());
+                                    List<Double> frequencies = data.playlistFrequencies();
+                                    if (frequencies.isEmpty()) {
+                                        ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.empty"), false);
+                                        return 0;
+                                    }
+                                    ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.header"), false);
+                                    for (double freq : frequencies) {
+                                        int count = data.playlistSize(freq);
+                                        ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.line", freqText(freq), count), false);
+                                    }
+                                    return frequencies.size();
+                                }))
+                        .then(Commands.literal("delete")
+                                .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                        .executes(ctx -> {
+                                            double freq = RadioNetworkManager.normalizeFreq(
+                                                    DoubleArgumentType.getDouble(ctx, "frequency"));
+                                            boolean deleted = RadioNetworkSavedData.get(ctx.getSource().getServer()).deletePlaylist(freq);
+                                            ctx.getSource().sendSuccess(() -> radio(deleted
+                                                    ? "command.radiotowers.playlist.deleted"
+                                                    : "command.radiotowers.playlist.none", freqText(freq)), false);
+                                            return deleted ? 1 : 0;
+                                        }))))
+                .then(Commands.literal("tools")
+                        .requires(src -> src.hasPermission(2))
+                        .executes(ctx -> {
+                            CommandSourceStack source = ctx.getSource();
+                            var server = source.getServer();
+                            source.sendSuccess(() -> radio("command.radiotowers.tools.checking"), false);
+                            CompletableFuture.supplyAsync(() -> {
+                                try {
+                                    return YoutubeTools.diagnose();
+                                } catch (Exception e) {
+                                    throw new CompletionException(e);
+                                }
+                            }).whenComplete((info, failure) -> server.execute(() -> {
+                                if (failure != null || info == null) {
+                                    Throwable cause = failure == null ? null : failure.getCause();
+                                    String detail = cause == null ? "?" : String.valueOf(cause.getMessage());
+                                    source.sendFailure(RadioText.tr("command.radiotowers.tools.failed", detail));
+                                    return;
+                                }
+                                source.sendSuccess(() -> radio("command.radiotowers.tools.ytdlp", info.ytDlpPath(), info.ytDlpVersion()), false);
+                                source.sendSuccess(() -> radio("command.radiotowers.tools.ffmpeg", info.ffmpegPath(), info.ffmpegVersion()), false);
+                                source.sendSuccess(() -> radio(info.autoDownload()
+                                        ? "command.radiotowers.tools.autodownload_on"
+                                        : "command.radiotowers.tools.autodownload_off"), false);
+                                if (info.lastCheckMillis() > 0) {
+                                    String when = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                                            .withZone(ZoneId.systemDefault())
+                                            .format(Instant.ofEpochMilli(info.lastCheckMillis()));
+                                    source.sendSuccess(() -> radio("command.radiotowers.tools.lastcheck", when), false);
+                                } else {
+                                    source.sendSuccess(() -> radio("command.radiotowers.tools.lastcheck_never"), false);
+                                }
+                            }));
+                            return 1;
+                        }))
                 .then(Commands.literal("emergency")
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.argument("message", StringArgumentType.greedyString())
@@ -246,16 +359,19 @@ public final class RadioCommands {
             return 0;
         }
         boolean allowYoutube;
-        boolean allowStreams;
+        boolean allowGeneric;
         try {
             allowYoutube = RadioTowersConfig.ALLOW_YOUTUBE.get();
-            allowStreams = RadioTowersConfig.ALLOW_STREAMS.get();
         } catch (RuntimeException ignored) {
             allowYoutube = true;
-            allowStreams = true;
+        }
+        try {
+            allowGeneric = RadioTowersConfig.ALLOW_GENERIC_LINKS.get();
+        } catch (RuntimeException ignored) {
+            allowGeneric = true;
         }
         AudioTargetValidator.Validation validation = AudioTargetValidator.validate(
-                target, AudioStreamManager.AUDIO_DIR, allowYoutube, allowStreams
+                target, AudioStreamManager.AUDIO_DIR, allowYoutube, allowGeneric
         );
         if (!validation.valid()) {
             source.sendFailure(validation.errorComponent());
@@ -266,10 +382,61 @@ public final class RadioCommands {
             source.sendFailure(RadioText.tr("command.radiotowers.record.title_too_long"));
             return 0;
         }
-        if (cleanTitle.isEmpty()) cleanTitle = target;
-        CassetteTapeItem.writeTrack(held, target.trim(), cleanTitle);
+        String cleanTarget = target.trim();
+        if (cleanTitle.isEmpty()) {
+            // Sin título explícito: resolver metadatos (título, duración, autor) en segundo plano.
+            var server = source.getServer();
+            AudioStreamManager.resolveMetadataAsync(cleanTarget).whenComplete((meta, failure) -> {
+                if (server == null) return;
+                server.execute(() -> {
+                    if (failure != null || meta == null) {
+                        Throwable cause = failure == null ? null : failure.getCause();
+                        String detail = cause == null ? "?" : String.valueOf(cause.getMessage());
+                        source.sendFailure(RadioText.tr("command.radiotowers.tools.failed", detail));
+                        return;
+                    }
+                    CassetteTapeItem.writeTrackFull(held, cleanTarget, meta.title(),
+                            meta.durationSeconds(), meta.source(), meta.uploader());
+                    source.sendSuccess(() -> RadioText.cassette(
+                            RadioText.tr("command.radiotowers.record.success", meta.title())), false);
+                });
+            });
+            return 1;
+        }
+        CassetteTapeItem.writeTrackFull(held, cleanTarget, cleanTitle, -1,
+                AudioStreamManager.sourceOf(cleanTarget), "");
         String recordedTitle = cleanTitle;
         source.sendSuccess(() -> RadioText.cassette(RadioText.tr("command.radiotowers.record.success", recordedTitle)), false);
+        return 1;
+    }
+
+    /** Graba en el casete en mano lo que está sonando en la frecuencia sintonizada. */
+    private static int recordNowPlaying(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ItemStack held = player.getMainHandItem();
+        if (!(held.getItem() instanceof CassetteTapeItem)) {
+            source.sendFailure(RadioText.tr("command.radiotowers.record.hold_cassette"));
+            return 0;
+        }
+        Optional<Double> tuned = RadioNetworkManager.getPlayerFrequency(player.getUUID());
+        if (tuned.isEmpty()) {
+            source.sendFailure(RadioText.tr("command.radiotowers.recordnow.need_tuned"));
+            return 0;
+        }
+        double freq = tuned.get();
+        Optional<TrackRequest> current = AudioStreamManager.getCurrentRequest(freq);
+        if (current.isEmpty()) {
+            source.sendFailure(RadioText.tr("command.radiotowers.recordnow.nothing", freqText(freq)));
+            return 0;
+        }
+        TrackRequest request = current.get();
+        String label = request.label();
+        if (label.startsWith("YT: ")) label = label.substring(4);
+        long duration = AudioStreamManager.getDurationSeconds(freq);
+        CassetteTapeItem.writeTrackFull(held, request.target(), label, duration,
+                AudioStreamManager.sourceOf(request.target()), "");
+        String recordedTitle = label;
+        source.sendSuccess(() -> RadioText.cassette(RadioText.tr("command.radiotowers.recordnow.success", recordedTitle)), false);
         return 1;
     }
 }

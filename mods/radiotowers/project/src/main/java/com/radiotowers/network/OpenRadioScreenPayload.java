@@ -60,7 +60,7 @@ public record OpenRadioScreenPayload(
                     ByteBufCodecs.BOOL.decode(buf),
                     ByteBufCodecs.stringUtf8(64).decode(buf),
                     ByteBufCodecs.stringUtf8(128).decode(buf),
-                    ByteBufCodecs.stringUtf8(1024).apply(ByteBufCodecs.list(128)).decode(buf)
+                    ByteBufCodecs.stringUtf8(1024).apply(ByteBufCodecs.list(512)).decode(buf)
             );
         }
 
@@ -82,7 +82,7 @@ public record OpenRadioScreenPayload(
             ByteBufCodecs.BOOL.encode(buf, p.viaRepeater);
             ByteBufCodecs.stringUtf8(64).encode(buf, p.stationName);
             ByteBufCodecs.stringUtf8(128).encode(buf, p.streamLabel);
-            ByteBufCodecs.stringUtf8(1024).apply(ByteBufCodecs.list(128)).encode(buf, p.localFiles);
+            ByteBufCodecs.stringUtf8(1024).apply(ByteBufCodecs.list(512)).encode(buf, p.localFiles);
         }
     };
 

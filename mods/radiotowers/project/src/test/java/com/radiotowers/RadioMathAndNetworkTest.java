@@ -206,6 +206,29 @@ class RadioMathAndNetworkTest {
     }
 
     @Test
+    void savedDataPlaylistsRoundTripPerFrequency() {
+        RadioNetworkSavedData data = new RadioNetworkSavedData();
+        data.savePlaylist(98.5, List.of(
+                new RadioNetworkSavedData.PlaylistEntry("cancion.mp3", "MP3: cancion.mp3"),
+                new RadioNetworkSavedData.PlaylistEntry("https://youtu.be/abc123", "YT: Song")));
+        data.savePlaylist(101.0, List.of(
+                new RadioNetworkSavedData.PlaylistEntry("rock/tema.flac", "FLAC: tema.flac")));
+
+        CompoundTag saved = data.save(new CompoundTag(), null);
+        RadioNetworkSavedData loaded = RadioNetworkSavedData.load(saved, null);
+
+        assertEquals(List.of(98.5, 101.0), loaded.playlistFrequencies());
+        assertEquals(2, loaded.playlistSize(98.5));
+        assertEquals("cancion.mp3", loaded.getPlaylist(98.5).getFirst().target());
+        assertEquals("rock/tema.flac", loaded.getPlaylist(101.0).getFirst().target());
+        assertTrue(loaded.getPlaylist(99.9).isEmpty());
+
+        assertTrue(loaded.deletePlaylist(98.5));
+        assertFalse(loaded.deletePlaylist(98.5));
+        assertEquals(List.of(101.0), loaded.playlistFrequencies());
+    }
+
+    @Test
     void networkManagerWritesMutationsThroughToSavedData() {
         RadioNetworkSavedData data = new RadioNetworkSavedData();
         RadioNetworkManager.bindStorage(data);

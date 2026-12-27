@@ -24,8 +24,11 @@ public final class RadioTowersConfig {
     public static final ModConfigSpec.DoubleValue EMERGENCY_FREQUENCY;
     public static final ModConfigSpec.BooleanValue ALLOW_YOUTUBE;
     public static final ModConfigSpec.BooleanValue ALLOW_AUTO_DOWNLOAD_TOOLS;
-    public static final ModConfigSpec.ConfigValue<String> AUDIO_SOURCE_MODE;
-    public static final ModConfigSpec.BooleanValue ALLOW_STREAMS;
+    public static final ModConfigSpec.ConfigValue<String> YTDLP_COOKIES_FILE;
+    public static final ModConfigSpec.ConfigValue<String> YTDLP_PROXY;
+    public static final ModConfigSpec.BooleanValue ALLOW_GENERIC_LINKS;
+    public static final ModConfigSpec.IntValue RESOLVE_TIMEOUT_SECONDS;
+    public static final ModConfigSpec.IntValue MAX_SIMULTANEOUS_STREAMS;
 
     static {
         BUILDER.push("torres");
@@ -71,10 +74,16 @@ public final class RadioTowersConfig {
                 .define("allowYoutube", true);
         ALLOW_AUTO_DOWNLOAD_TOOLS = BUILDER.comment("Permite descargar yt-dlp y FFmpeg automaticamente a config/radiotowers/bin cuando faltan.")
                 .define("allowAutoDownloadTools", true);
-        AUDIO_SOURCE_MODE = BUILDER.comment("Motor para fuentes web (YouTube/SoundCloud/streams): \"auto\" prueba LavaPlayer y cae a yt-dlp/FFmpeg si falla; \"lavaplayer\" solo LavaPlayer (sin binarios externos); \"ffmpeg\" solo yt-dlp/FFmpeg.")
-                .define("audioSourceMode", "auto");
-        ALLOW_STREAMS = BUILDER.comment("Permite enlaces http(s) directos y SoundCloud como fuentes de stream. Si es false, solo se admiten archivos locales y YouTube.")
-                .define("allowStreams", true);
+        ALLOW_GENERIC_LINKS = BUILDER.comment("Permite enlaces de otros sitios (SoundCloud, Bandcamp, Twitch, radios...) resueltos con yt-dlp. Los destinos locales/privados siempre se bloquean.")
+                .define("allowGenericLinks", true);
+        YTDLP_COOKIES_FILE = BUILDER.comment("Archivo cookies.txt para yt-dlp (YouTube puede pedir login). Ruta absoluta o relativa a config/radiotowers/. Vacio = no usar cookies.")
+                .define("ytDlpCookiesFile", "");
+        YTDLP_PROXY = BUILDER.comment("Proxy para yt-dlp, p. ej. http://127.0.0.1:1080 o socks5://127.0.0.1:1080. Vacio = sin proxy.")
+                .define("ytDlpProxy", "");
+        RESOLVE_TIMEOUT_SECONDS = BUILDER.comment("Tiempo maximo (segundos) esperando a yt-dlp al resolver un enlace.")
+                .defineInRange("resolveTimeoutSeconds", 30, 5, 120);
+        MAX_SIMULTANEOUS_STREAMS = BUILDER.comment("Maximo de pistas sonando a la vez en todas las frecuencias.")
+                .defineInRange("maxSimultaneousStreams", 4, 1, 16);
         BUILDER.pop();
 
         SPEC = BUILDER.build();

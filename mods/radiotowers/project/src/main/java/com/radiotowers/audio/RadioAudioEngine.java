@@ -9,7 +9,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.random.RandomGenerator;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
@@ -46,6 +48,16 @@ public final class RadioAudioEngine<T, C> {
         default boolean isPaused() {
             return false;
         }
+
+        /** Segundos ya reproducidos de la pista actual, o -1 si no se sabe. */
+        default long positionSeconds() {
+            return -1;
+        }
+
+        /** Duración total de la pista actual en segundos, o -1 si no se sabe. */
+        default long durationSeconds() {
+            return -1;
+        }
     }
 
     @FunctionalInterface
@@ -59,6 +71,7 @@ public final class RadioAudioEngine<T, C> {
         private final List<QueuedTrack<T, C>> queue = new ArrayList<>();
         private final Deque<QueuedTrack<T, C>> history = new ArrayDeque<>();
         private LoopMode loopMode = LoopMode.NONE;
+        private boolean shuffle;
         private PlaybackHandle current;
         private T currentTrack;
         private C currentContext;
@@ -69,10 +82,16 @@ public final class RadioAudioEngine<T, C> {
     private final AtomicLong nextGeneration = new AtomicLong();
     private final Launcher<T, C> launcher;
     private final BiConsumer<T, Exception> launchFailure;
+    private final RandomGenerator random;
 
     public RadioAudioEngine(Launcher<T, C> launcher, BiConsumer<T, Exception> launchFailure) {
+        this(launcher, launchFailure, new Random());
+    }
+
+    public RadioAudioEngine(Launcher<T, C> launcher, BiConsumer<T, Exception> launchFailure, RandomGenerator random) {
         this.launcher = launcher;
         this.launchFailure = launchFailure;
+        this.random = random == null ? new Random() : random;
     }
 
     public synchronized void enqueue(double frequency, T track, C context) {
@@ -211,6 +230,31 @@ public final class RadioAudioEngine<T, C> {
         slot(frequency).loopMode = mode == null ? LoopMode.NONE : mode;
     }
 
+    public synchronized boolean isShuffle(double frequency) {
+        Slot<T, C> slot = slots.get(normalize(frequency));
+        return slot != null && slot.shuffle;
+    }
+
+    public synchronized boolean toggleShuffle(double frequency) {
+        Slot<T, C> slot = slot(frequency);
+        slot.shuffle = !slot.shuffle;
+        return slot.shuffle;
+    }
+
+    public synchronized void setShuffle(double frequency, boolean shuffle) {
+        slot(frequency).shuffle = shuffle;
+    }
+
+    public synchronized long getPositionSeconds(double frequency) {
+        Slot<T, C> slot = slots.get(normalize(frequency));
+        return slot == null || slot.current == null ? -1 : slot.current.positionSeconds();
+    }
+
+    public synchronized long getDurationSeconds(double frequency) {
+        Slot<T, C> slot = slots.get(normalize(frequency));
+        return slot == null || slot.current == null ? -1 : slot.current.durationSeconds();
+    }
+
     public synchronized boolean hasHistory(double frequency) {
         Slot<T, C> slot = slots.get(normalize(frequency));
         return slot != null && !slot.history.isEmpty();
@@ -307,7 +351,8 @@ public final class RadioAudioEngine<T, C> {
 
     private boolean launchNext(double frequency, Slot<T, C> slot) {
         while (!slot.queue.isEmpty()) {
-            QueuedTrack<T, C> next = slot.queue.remove(0);
+            int index = slot.shuffle && slot.queue.size() > 1 ? random.nextInt(slot.queue.size()) : 0;
+            QueuedTrack<T, C> next = slot.queue.remove(index);
             if (launch(frequency, slot, next)) return true;
         }
         return false;

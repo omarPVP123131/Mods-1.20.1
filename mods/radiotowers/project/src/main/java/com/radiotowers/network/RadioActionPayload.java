@@ -41,7 +41,9 @@ public record RadioActionPayload(
         CLEAR_QUEUE,
         ENQUEUE_ALL_LOCAL,
         OPEN_REMOTE_CONSOLE,
-        SCREEN_CLOSED;
+        SCREEN_CLOSED,
+        TOGGLE_SHUFFLE,
+        SEARCH_YOUTUBE;
 
         public static final StreamCodec<ByteBuf, Action> STREAM_CODEC =
                 ByteBufCodecs.VAR_INT.map(i -> Action.values()[Math.max(0, Math.min(Action.values().length - 1, i))], Enum::ordinal);

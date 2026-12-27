@@ -156,6 +156,46 @@ class RadioAudioEngineTest {
         assertEquals(List.of("alpha"), engine.getQueueTracks(101.1));
     }
 
+    private static RadioAudioEngine<String, String> seededEngine(Map<String, Long> generations) {
+        return new RadioAudioEngine<>((frequency, track, context, generation) -> {
+            generations.put(track, generation);
+            return new FakeHandle();
+        }, (track, error) -> fail(error), new java.util.Random(42));
+    }
+
+    @Test
+    void shufflePicksQueuedTracksRandomlyButDeterministically() {
+        Map<String, Long> genA = new ConcurrentHashMap<>();
+        RadioAudioEngine<String, String> a = seededEngine(genA);
+        assertFalse(a.isShuffle(98.5));
+        a.enqueue(98.5, "now", "");
+        for (String track : List.of("q1", "q2", "q3", "q4", "q5")) a.enqueue(98.5, track, "");
+        assertTrue(a.toggleShuffle(98.5));
+        assertTrue(a.isShuffle(98.5));
+        a.complete(98.5, genA.get("now"), true);
+        String first = a.getCurrentTrack(98.5).orElseThrow();
+        assertTrue(List.of("q1", "q2", "q3", "q4", "q5").contains(first));
+        assertEquals(4, a.getQueueSize(98.5));
+
+        // Misma semilla -> misma elección.
+        Map<String, Long> genB = new ConcurrentHashMap<>();
+        RadioAudioEngine<String, String> b = seededEngine(genB);
+        b.enqueue(98.5, "now", "");
+        for (String track : List.of("q1", "q2", "q3", "q4", "q5")) b.enqueue(98.5, track, "");
+        b.toggleShuffle(98.5);
+        b.complete(98.5, genB.get("now"), true);
+        assertEquals(first, b.getCurrentTrack(98.5).orElseThrow());
+
+        // Sin shuffle, orden FIFO estricto.
+        Map<String, Long> genC = new ConcurrentHashMap<>();
+        RadioAudioEngine<String, String> c = seededEngine(genC);
+        c.enqueue(98.5, "now", "");
+        c.enqueue(98.5, "q1", "");
+        c.enqueue(98.5, "q2", "");
+        c.complete(98.5, genC.get("now"), true);
+        assertEquals("q1", c.getCurrentTrack(98.5).orElseThrow());
+    }
+
     private static final class FakeHandle implements RadioAudioEngine.PlaybackHandle {
         private boolean stopped;
         private boolean paused;

@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-final class YoutubeTools {
+public final class YoutubeTools {
     private static final Path TOOLS_DIR = Path.of("config", "radiotowers", "bin");
     private static final URI YT_DLP_RELEASE = URI.create("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest");
     /** Pinned FFmpeg-Builds release (autobuild) instead of the moving master-latest tag. */
@@ -63,6 +63,7 @@ final class YoutubeTools {
 
     private static volatile Executables cachedExecutables;
     private static volatile String cachedFfmpeg;
+    private static volatile long lastCheckMillis;
 
     private YoutubeTools() {}
 
@@ -106,6 +107,7 @@ final class YoutubeTools {
 
         String ffmpeg = ensureFfmpegAvailable(platform, ffmpegPath);
         cachedExecutables = new Executables(ytDlp, ffmpeg);
+        lastCheckMillis = System.currentTimeMillis();
         return cachedExecutables;
     }
 
@@ -148,7 +150,34 @@ final class YoutubeTools {
             ffmpeg = ffmpegPath.toAbsolutePath().toString();
         }
         cachedFfmpeg = ffmpeg;
+        lastCheckMillis = System.currentTimeMillis();
         return ffmpeg;
+    }
+
+    /** Snapshot para /radio tools: rutas, versiones, autodescarga y último chequeo. */
+    public record ToolsInfo(String ytDlpPath, String ytDlpVersion, String ffmpegPath,
+                            String ffmpegVersion, boolean autoDownload, long lastCheckMillis) {}
+
+    public static ToolsInfo diagnose() throws IOException, InterruptedException {
+        Executables tools = ensureAvailable();
+        String ytDlpVersion = executableVersion(tools.ytDlp(), "--version");
+        String ffmpegVersion = null;
+        String ffmpegRaw = executableVersion(tools.ffmpeg(), "-version");
+        if (ffmpegRaw != null && !ffmpegRaw.isBlank()) {
+            ffmpegVersion = ffmpegRaw.lines().findFirst().map(String::strip).orElse(ffmpegRaw.strip());
+        }
+        return new ToolsInfo(
+                tools.ytDlp(),
+                ytDlpVersion == null ? "?" : ytDlpVersion.strip(),
+                tools.ffmpeg(),
+                ffmpegVersion == null ? "?" : ffmpegVersion,
+                autoDownloadAllowed(),
+                lastCheckMillis);
+    }
+
+    /** Último chequeo exitoso de herramientas (0 = nunca en esta sesión). */
+    public static long lastCheckMillis() {
+        return lastCheckMillis;
     }
 
     static boolean isSameVersion(String installedVersion, String releaseVersion) {

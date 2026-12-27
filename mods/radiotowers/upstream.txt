@@ -4,13 +4,24 @@
 # del jar construido radiotowers-5.1.4.jar. Al ser codigo propio y privado,
 # el proyecto viaja versionado en project/ y el CI compila directamente
 # (sin clon ni parche que aplicar). Ver README.md de esta carpeta.
+#
+# Mejoras sobre la 5.1.4 (motor yt-dlp/FFmpeg intacto):
+# - Resolucion YouTube por --dump-single-json (title/url/http_headers/duration/uploader
+#   por nombre) con cache TTL, --retries 3 y formato bestaudio/best; errores visibles
+#   en la pantalla del transmisor; cookies y proxy opcionales por config.
+# - Enlaces genericos via yt-dlp (SoundCloud, Bandcamp, Twitch...) y busqueda
+#   ytsearch5: en la pestana LINK; listas con --flat-playlist -J.
+# - Playlists persistentes por frecuencia (SavedData v2) con /radio playlist
+#   save/load/list/delete, boton de shuffle, progreso de la pista actual.
+# - Casetes con duracion/origen/autor, /radio record con metadatos resueltos y
+#   /radio recordnow para grabar lo que suena.
+# - Audio local en subcarpetas seguras; FLAC/Opus/WebM/AAC por FFmpeg en streaming.
+# - /radio tools (versiones/rutas de yt-dlp y FFmpeg); timeouts y streams
+#   simultaneos configurables.
 mod=radiotowers
 base_version=5.1.4
-mod_version=5.2.0
-incluye_cambio_003=fuente-lavaplayer-en-servidor
+mod_version=5.1.4
 minecraft=1.21.1
 java=21
 loader=neoforge-21.1.172
 voicechat_smoke=1.21.1-2.6.22
-lavaplayer=2.2.6
-youtube_src=1.18.0

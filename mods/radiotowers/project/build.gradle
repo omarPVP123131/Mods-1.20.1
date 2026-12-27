@@ -29,10 +29,6 @@ repositories {
         name = 'Illusive Soulworks'
         url = 'https://maven.theillusivec4.top/'
     }
-    maven {
-        name = 'Lavalink'
-        url = 'https://maven.lavalink.dev/releases'
-    }
 }
 
 neoForge {
@@ -57,32 +53,10 @@ neoForge {
     }
 }
 
-// Minecraft 1.21.1 fija httpclient con {strictly 4.5.13} y LavaPlayer pide 4.5.14:
-// sin esto la resolucion de dependencias falla. 4.5.13 es la que trae el propio juego.
-configurations.configureEach {
-    resolutionStrategy {
-        force 'org.apache.httpcomponents:httpclient:4.5.13'
-    }
-}
-
 dependencies {
     compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
     compileOnly "org.jcraft:jorbis:0.0.17"
     compileOnly "maven.modrinth:emi:${emi_version}"
-    // Motor de fuentes LavaPlayer en servidor (YouTube/SoundCloud/streams), embebido con Jar-in-Jar.
-    // Si falla en tiempo de ejecucion, AudioStreamManager cae a yt-dlp/FFmpeg segun audioSourceMode.
-    jarJar(implementation("dev.arbjerg:lavaplayer:${lavaplayer_version}")) {
-        version {
-            strictly "2.2.6"
-            prefer "2.2.6"
-        }
-    }
-    jarJar(implementation("dev.lavalink.youtube:v2:${youtube_src_version}")) {
-        version {
-            strictly "1.18.0"
-            prefer "1.18.0"
-        }
-    }
     jarJar(implementation("org.tukaani:xz:1.10")) {
         version {
             strictly "1.10"

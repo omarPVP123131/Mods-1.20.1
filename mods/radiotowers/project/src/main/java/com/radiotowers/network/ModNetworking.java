@@ -116,7 +116,11 @@ public final class ModNetworking {
                     tx.getRange(),
                     AudioStreamManager.getLoopMode(freq).ordinal(),
                     AudioStreamManager.hasHistory(freq),
-                    isRemote
+                    isRemote,
+                    AudioStreamManager.getLastError(freq),
+                    (int) Math.max(0, AudioStreamManager.getPositionSeconds(freq)),
+                    (int) AudioStreamManager.getDurationSeconds(freq),
+                    AudioStreamManager.isShuffle(freq)
             ));
             return;
         }
@@ -159,7 +163,11 @@ public final class ModNetworking {
                 sigOpt.map(s -> s.node().range()).orElse(0.0),
                 AudioStreamManager.getLoopMode(freq).ordinal(),
                 AudioStreamManager.hasHistory(freq),
-                false
+                false,
+                sigOpt.isPresent() ? AudioStreamManager.getLastError(freq) : "",
+                sigOpt.isPresent() ? (int) Math.max(0, AudioStreamManager.getPositionSeconds(freq)) : 0,
+                sigOpt.isPresent() ? (int) AudioStreamManager.getDurationSeconds(freq) : -1,
+                AudioStreamManager.isShuffle(freq)
         ));
     }
 
@@ -349,6 +357,23 @@ public final class ModNetworking {
                         case TRACK -> "message.radiotowers.status.loop_track";
                     };
                     player.displayClientMessage(RadioText.radio(key), true);
+                    pushState(player);
+                }
+                case TOGGLE_SHUFFLE -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    boolean shuffle = AudioStreamManager.toggleShuffle(tx.getFrequency());
+                    player.displayClientMessage(RadioText.radio(shuffle
+                            ? "message.radiotowers.status.shuffle_on"
+                            : "message.radiotowers.status.shuffle_off"), true);
+                    pushState(player);
+                }
+                case SEARCH_YOUTUBE -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    String query = payload.text() == null ? "" : payload.text().trim();
+                    sendMediaFeedback(player, AudioStreamManager.startImmediate(
+                            player.getServer(), tx.getFrequency(), true, "ytsearch5:" + query));
                     pushState(player);
                 }
                 case CLEAR_QUEUE -> {

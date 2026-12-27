@@ -9,12 +9,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import com.sedmelluq.discord.lavaplayer.player.AudioPlayer;
-import com.sedmelluq.discord.lavaplayer.player.event.AudioEventAdapter;
-import com.sedmelluq.discord.lavaplayer.tools.FriendlyException;
-import com.sedmelluq.discord.lavaplayer.track.AudioTrack;
-import com.sedmelluq.discord.lavaplayer.track.AudioTrackEndReason;
-import com.sedmelluq.discord.lavaplayer.track.playback.AudioFrame;
 import de.maxhenkel.voicechat.api.opus.OpusEncoder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -22,21 +16,20 @@ import net.minecraft.server.MinecraftServer;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
@@ -48,13 +41,15 @@ public final class AudioStreamManager {
     private static final List<String> YOUTUBE_HTTP_HEADERS =
             List.of("User-Agent", "Accept", "Accept-Language", "Sec-Fetch-Mode");
     private static final DuckingTracker DUCKING = new DuckingTracker();
+    private static final Set<String> FFMPEG_LOCAL_EXTENSIONS = Set.of(".m4a", ".flac", ".opus", ".webm", ".aac");
+    private static final YoutubeResolveCache MEDIA_CACHE =
+            new YoutubeResolveCache(5 * 60_000L, System::currentTimeMillis);
+    private static final Semaphore STREAM_SLOTS = new Semaphore(maxSimultaneousStreams(), true);
+    private static final ConcurrentHashMap<Double, String> LAST_ERROR = new ConcurrentHashMap<>();
+    private static final AtomicBoolean COOKIES_WARNED = new AtomicBoolean(false);
 
-    public record TrackRequest(AudioTargetValidator.SourceKind kind, String target, String label) {
-        public boolean isYouTube() {
-            return kind == AudioTargetValidator.SourceKind.YOUTUBE;
-        }
-    }
-    private record YoutubeMedia(String title, String url, String httpHeaders) {}
+    public record TrackRequest(boolean isYouTube, String target, String label) {}
+    private record YoutubeMedia(String title, String url, String httpHeaders, long durationSeconds, String uploader) {}
 
     @FunctionalInterface
     private interface FfmpegCommandBuilder {
@@ -86,21 +81,18 @@ public final class AudioStreamManager {
 
     public static List<String> listLocalAudioFiles() {
         ensureAudioDirectory();
-        try (Stream<Path> files = Files.list(AUDIO_DIR)) {
-            return files.filter(Files::isRegularFile)
-                    .map(p -> p.getFileName().toString())
-                    .filter(name -> {
-                        String lower = name.toLowerCase(Locale.ROOT);
-                        return lower.endsWith(".mp3") || lower.endsWith(".wav")
-                                || lower.endsWith(".ogg") || lower.endsWith(".m4a");
-                    })
-                    .sorted(String.CASE_INSENSITIVE_ORDER)
-                    .limit(128)
-                    .toList();
+        List<String> found = new ArrayList<>();
+        try (Stream<Path> walk = Files.walk(AUDIO_DIR, 8)) {
+            walk.filter(Files::isRegularFile)
+                    .filter(p -> AudioTargetValidator.isLocalAudioName(p.getFileName().toString()))
+                    .limit(4096)
+                    .forEach(p -> found.add(AUDIO_DIR.relativize(p).toString().replace('\\', '/')));
         } catch (IOException e) {
             RadioTowersMod.LOGGER.error("No se pudieron listar los audios locales de {}", AUDIO_DIR, e);
             return List.of();
         }
+        found.sort(String.CASE_INSENSITIVE_ORDER);
+        return found.size() > 512 ? List.copyOf(found.subList(0, 512)) : List.copyOf(found);
     }
 
     public static String getActiveLabel(double frequency) {
@@ -134,6 +126,62 @@ public final class AudioStreamManager {
         return ENGINE.hasHistory(frequency);
     }
 
+    public static boolean isShuffle(double frequency) {
+        return ENGINE.isShuffle(frequency);
+    }
+
+    public static boolean toggleShuffle(double frequency) {
+        return ENGINE.toggleShuffle(frequency);
+    }
+
+    /** Último error de reproducción en la frecuencia (visible en la pantalla), o "" si no hay. */
+    public static String getLastError(double frequency) {
+        return LAST_ERROR.getOrDefault(RadioNetworkManager.normalizeFreq(frequency), "");
+    }
+
+    public static long getPositionSeconds(double frequency) {
+        return ENGINE.getPositionSeconds(frequency);
+    }
+
+    public static long getDurationSeconds(double frequency) {
+        return ENGINE.getDurationSeconds(frequency);
+    }
+
+    public static Optional<TrackRequest> getCurrentRequest(double frequency) {
+        return ENGINE.getCurrentTrack(frequency);
+    }
+
+    public static List<TrackRequest> snapshotQueue(double frequency) {
+        return ENGINE.getQueueTracks(frequency);
+    }
+
+    /** Encola peticiones ya formadas (p. ej. una playlist guardada), revalidando cada destino. */
+    public static synchronized int enqueueRequests(MinecraftServer server, double frequency, List<TrackRequest> requests) {
+        double freq = RadioNetworkManager.normalizeFreq(frequency);
+        if (!RadioVoicechatPlugin.isAvailable()) return 0;
+        int added = 0;
+        for (TrackRequest request : requests) {
+            AudioTargetValidator.Validation validation = AudioTargetValidator.validate(
+                    request.target(), AUDIO_DIR, youtubeEnabled(), genericLinksEnabled());
+            if (!validation.valid()) continue;
+            boolean wasIdle = ENGINE.getCurrentTrack(freq).isEmpty();
+            TrackRequest clean = new TrackRequest(validation.youtube(), request.target().trim(), request.label());
+            ENGINE.enqueue(freq, clean, server);
+            LAST_ERROR.remove(freq);
+            if (validation.youtube() && !wasIdle) {
+                resolveQueuedYouTubeAsync(server, freq, clean);
+            }
+            added++;
+        }
+        return added;
+    }
+
+    private static String truncateError(String message) {
+        if (message == null) return "";
+        String clean = message.replace('\n', ' ').replace('\r', ' ').strip();
+        return clean.length() > 240 ? clean.substring(0, 240) : clean;
+    }
+
     private static boolean youtubeEnabled() {
         try {
             return RadioTowersConfig.ALLOW_YOUTUBE.get();
@@ -143,25 +191,28 @@ public final class AudioStreamManager {
         }
     }
 
-    private static boolean streamsEnabled() {
+    private static boolean genericLinksEnabled() {
         try {
-            return RadioTowersConfig.ALLOW_STREAMS.get();
+            return RadioTowersConfig.ALLOW_GENERIC_LINKS.get();
         } catch (RuntimeException ignored) {
             return true;
         }
     }
 
-    /** Modo de motor web: "auto", "lavaplayer" o "ffmpeg" (ver audioSourceMode en la config). */
-    private static String audioSourceMode() {
+    private static int resolveTimeoutSeconds() {
         try {
-            return LavaPlayerBackend.normalizeMode(RadioTowersConfig.AUDIO_SOURCE_MODE.get());
+            return RadioTowersConfig.RESOLVE_TIMEOUT_SECONDS.get();
         } catch (RuntimeException ignored) {
-            return "auto";
+            return 30;
         }
     }
 
-    private static boolean lavaPreferred() {
-        return !"ffmpeg".equals(audioSourceMode());
+    private static int maxSimultaneousStreams() {
+        try {
+            return RadioTowersConfig.MAX_SIMULTANEOUS_STREAMS.get();
+        } catch (RuntimeException ignored) {
+            return 4;
+        }
     }
 
     private static String plain(String key, Object... args) {
@@ -174,14 +225,16 @@ public final class AudioStreamManager {
 
     public static synchronized Component enqueue(MinecraftServer server, double frequency, String target) {
         double freq = RadioNetworkManager.normalizeFreq(frequency);
-        AudioTargetValidator.Validation validation = AudioTargetValidator.validate(target, AUDIO_DIR, youtubeEnabled(), streamsEnabled());
+        AudioTargetValidator.Validation validation = AudioTargetValidator.validate(
+                target, AUDIO_DIR, youtubeEnabled(), genericLinksEnabled());
         if (!validation.valid()) return validation.errorComponent().withStyle(net.minecraft.ChatFormatting.RED);
         if (!RadioVoicechatPlugin.isAvailable()) return error("message.radiotowers.error.voicechat_required");
 
         String clean = target.trim();
-        TrackRequest request = makeRequest(validation.kind(), clean);
+        TrackRequest request = makeRequest(validation.youtube(), clean);
         boolean wasIdle = ENGINE.getCurrentTrack(freq).isEmpty();
         ENGINE.enqueue(freq, request, server);
+        LAST_ERROR.remove(freq);
         if (validation.youtube() && !wasIdle) {
             resolveQueuedYouTubeAsync(server, freq, request);
         }
@@ -200,7 +253,7 @@ public final class AudioStreamManager {
         for (String file : candidates) {
             AudioTargetValidator.Validation validation = AudioTargetValidator.validate(file, AUDIO_DIR, false);
             if (!validation.valid()) continue;
-            ENGINE.enqueue(freq, makeRequest(validation.kind(), file.trim()), server);
+            ENGINE.enqueue(freq, makeRequest(false, file.trim()), server);
             added++;
         }
         if (added == 0) return error("message.radiotowers.error.no_local_audio");
@@ -216,15 +269,16 @@ public final class AudioStreamManager {
             return error("message.radiotowers.error.url.use_stream");
         }
         AudioTargetValidator.Validation validation = AudioTargetValidator.validate(
-                target, AUDIO_DIR, youtubeEnabled(), streamsEnabled());
+                target, AUDIO_DIR, isYouTube && youtubeEnabled(), genericLinksEnabled());
         if (!validation.valid()) return validation.errorComponent().withStyle(net.minecraft.ChatFormatting.RED);
-        if (isYouTube && validation.kind() == AudioTargetValidator.SourceKind.LOCAL) {
+        if (isYouTube && !validation.youtube()) {
             return error("message.radiotowers.error.url.invalid_youtube");
         }
         if (!RadioVoicechatPlugin.isAvailable()) return error("message.radiotowers.error.voicechat_required");
 
-        TrackRequest request = makeRequest(validation.kind(), target.trim());
+        TrackRequest request = makeRequest(validation.youtube(), target.trim());
         ENGINE.playNow(freq, request, server);
+        LAST_ERROR.remove(freq);
         return RadioText.tr("message.radiotowers.status.playing", request.label(), formatFrequency(freq));
     }
 
@@ -279,65 +333,31 @@ public final class AudioStreamManager {
         DUCKING.clear();
     }
 
-    private static TrackRequest makeRequest(AudioTargetValidator.SourceKind kind, String target) {
-        if (kind == AudioTargetValidator.SourceKind.YOUTUBE) return new TrackRequest(kind, target,
+    private static TrackRequest makeRequest(boolean youtube, String target) {
+        if (youtube) return new TrackRequest(true, target,
                 YouTubePlaylistResolver.isPlaylistUrl(target)
                         ? plain("message.radiotowers.label.youtube_loading_playlist")
                         : plain("message.radiotowers.label.youtube_loading"));
-        if (kind == AudioTargetValidator.SourceKind.STREAM) {
-            String host;
-            try {
-                String parsed = URI.create(target).getHost();
-                host = parsed != null ? parsed : target;
-            } catch (RuntimeException ignored) {
-                host = target;
-            }
-            return new TrackRequest(kind, target, "STREAM: " + host);
-        }
         String filename = Path.of(target).getFileName().toString();
         String ext = filename.substring(filename.lastIndexOf('.') + 1).toUpperCase(Locale.ROOT);
-        return new TrackRequest(AudioTargetValidator.SourceKind.LOCAL, target, ext + ": " + filename);
+        return new TrackRequest(false, target, ext + ": " + filename);
     }
 
     /** Resuelve títulos de videos/playlists de YouTube mientras esperan en cola para mostrarlos en la UI. */
     private static void resolveQueuedYouTubeAsync(MinecraftServer server, double frequency, TrackRequest placeholder) {
         CompletableFuture.runAsync(() -> {
             try {
-                if (lavaPreferred()) {
-                    LavaPlayerBackend.ResolvedSource resolved =
-                            LavaPlayerBackend.resolve(placeholder.target());
-                    if (!resolved.upNext().isEmpty()) {
-                        List<TrackRequest> expanded = new ArrayList<>();
-                        expanded.add(new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE,
-                                placeholder.target(), "YT: " + resolved.title()));
-                        for (LavaPlayerBackend.UpNext next : resolved.upNext()) {
-                            expanded.add(new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE,
-                                    next.uri(), "YT: " + next.title()));
-                        }
-                        ENGINE.replaceQueuedTrack(frequency, r -> r == placeholder, expanded, server);
-                    } else if (!resolved.title().isEmpty()) {
-                        TrackRequest named = new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE,
-                                placeholder.target(), "YT: " + resolved.title());
-                        ENGINE.replaceQueuedTrack(frequency, r -> r == placeholder, List.of(named), server);
-                    }
-                    return;
-                }
                 YoutubeTools.Executables tools = YoutubeTools.ensureAvailable();
-                if (YouTubePlaylistResolver.isPlaylistUrl(placeholder.target())) {
-                    List<YouTubePlaylistResolver.Video> videos =
-                            resolveYoutubePlaylist(placeholder.target(), null, tools.ytDlp());
-                    if (!videos.isEmpty()) {
-                        List<TrackRequest> expanded = videos.stream()
-                                .map(v -> new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE, v.url(), "YT: " + v.title()))
-                                .toList();
-                        ENGINE.replaceQueuedTrack(frequency, r -> r == placeholder, expanded, server);
-                    }
-                } else {
-                    String title = resolveYoutubeTitle(placeholder.target(), tools.ytDlp());
-                    if (!title.isEmpty()) {
-                        TrackRequest named = new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE, placeholder.target(), "YT: " + title);
-                        ENGINE.replaceQueuedTrack(frequency, r -> r == placeholder, List.of(named), server);
-                    }
+                List<YtDlpJsonParser.Entry> entries = resolveRemoteEntries(placeholder.target(), null, tools.ytDlp());
+                if (entries.size() > 1) {
+                    List<TrackRequest> expanded = entries.stream()
+                            .map(e -> new TrackRequest(true, e.url(), remoteLabel(e.url(), e.title())))
+                            .toList();
+                    ENGINE.replaceQueuedTrack(frequency, r -> r == placeholder, expanded, server);
+                } else if (entries.size() == 1) {
+                    YtDlpJsonParser.Entry only = entries.getFirst();
+                    TrackRequest named = new TrackRequest(true, only.url(), remoteLabel(only.url(), only.title()));
+                    ENGINE.replaceQueuedTrack(frequency, r -> r == placeholder, List.of(named), server);
                 }
             } catch (Exception ignored) {
                 // Si falla el pre-resuelto, runTrack lo volverá a intentar al reproducirse.
@@ -349,11 +369,40 @@ public final class AudioStreamManager {
             double frequency, TrackRequest track, MinecraftServer server, long generation
     ) {
         ActiveStream stream = new ActiveStream(frequency, generation, track.label());
-        Thread worker = new Thread(() -> runTrack(server, stream, track), "RadioTowers-Audio-" + frequency);
+        LAST_ERROR.remove(RadioNetworkManager.normalizeFreq(frequency));
+        Thread worker = new Thread(() -> {
+            boolean acquired = false;
+            try {
+                STREAM_SLOTS.acquire();
+                acquired = true;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            if (!acquired) {
+                stream.finish();
+                ENGINE.complete(stream.frequency, stream.generation, false);
+                return;
+            }
+            try {
+                runTrack(server, stream, track);
+            } finally {
+                STREAM_SLOTS.release();
+            }
+        }, "RadioTowers-Audio-" + frequency);
         worker.setDaemon(true);
         stream.thread = worker;
         worker.start();
         return stream;
+    }
+
+    private static String remoteLabel(String target, String title) {
+        String clean = title == null ? "" : title;
+        try {
+            String host = java.net.URI.create(target).getHost();
+            if (AudioTargetValidator.isYouTubeHost(host)) return "YT: " + clean;
+        } catch (RuntimeException ignored) {
+        }
+        return clean;
     }
 
     private static void runTrack(MinecraftServer server, ActiveStream stream, TrackRequest track) {
@@ -362,52 +411,60 @@ public final class AudioStreamManager {
         try {
             encoder = RadioVoicechatPlugin.createEncoder();
             if (encoder == null) throw new IOException("Could not create the Simple Voice Chat Opus encoder.");
-            if (track.kind() != AudioTargetValidator.SourceKind.LOCAL && lavaPreferred()
-                    && pumpLavaIfAvailable(server, stream, track, encoder)) {
-                advanceQueue = stream.running.get();
-                return;
-            }
             if (track.isYouTube()) {
                 if (!youtubeEnabled()) throw new IOException(plain("message.radiotowers.error.url.youtube_disabled"));
                 YoutubeTools.Executables tools = YoutubeTools.ensureAvailable();
-                List<YouTubePlaylistResolver.Video> playlist = resolveYoutubePlaylist(track.target(), stream, tools.ytDlp());
-                if (playlist.size() > 1) {
-                    for (int i = 1; i < playlist.size(); i++) {
-                        YouTubePlaylistResolver.Video video = playlist.get(i);
+                List<YtDlpJsonParser.Entry> entries = resolveRemoteEntries(track.target(), stream, tools.ytDlp());
+                if (entries.size() > 1) {
+                    for (int i = 1; i < entries.size(); i++) {
+                        YtDlpJsonParser.Entry entry = entries.get(i);
                         ENGINE.enqueue(stream.frequency,
-                                new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE, video.url(), "YT: " + video.title()), server);
+                                new TrackRequest(true, entry.url(), remoteLabel(entry.url(), entry.title())), server);
                     }
-                    YouTubePlaylistResolver.Video first = playlist.getFirst();
+                    YtDlpJsonParser.Entry first = entries.getFirst();
                     ENGINE.updateCurrentTrack(stream.frequency, stream.generation,
-                            new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE, first.url(), "YT: " + first.title()));
-                    pumpYouTube(server, stream, new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE, first.url(), first.title()), encoder, tools);
-                } else if (playlist.size() == 1) {
-                    YouTubePlaylistResolver.Video only = playlist.getFirst();
+                            new TrackRequest(true, first.url(), remoteLabel(first.url(), first.title())));
+                    pumpYouTube(server, stream, new TrackRequest(true, first.url(), first.title()), encoder, tools);
+                } else if (entries.size() == 1) {
+                    YtDlpJsonParser.Entry only = entries.getFirst();
                     ENGINE.updateCurrentTrack(stream.frequency, stream.generation,
-                            new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE, only.url(), "YT: " + only.title()));
-                    pumpYouTube(server, stream, new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE, only.url(), only.title()), encoder, tools);
+                            new TrackRequest(true, only.url(), remoteLabel(only.url(), only.title())));
+                    pumpYouTube(server, stream, new TrackRequest(true, only.url(), only.title()), encoder, tools);
                 } else {
                     pumpYouTube(server, stream, track, encoder, tools);
                 }
-            } else if (track.kind() == AudioTargetValidator.SourceKind.STREAM) {
-                pumpStreamFfmpeg(server, stream, track.target(), encoder);
             } else {
-                AudioTargetValidator.Validation validation = AudioTargetValidator.validate(track.target(), AUDIO_DIR, false);
+                AudioTargetValidator.Validation validation = AudioTargetValidator.validate(track.target(), AUDIO_DIR, false, false);
                 if (!validation.valid()) throw new IOException(validation.errorComponent().getString());
                 Path localFile = validation.file();
-                if (localFile.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".m4a")) {
-                    pumpLocalM4a(server, stream, localFile, encoder);
+                String ext = AudioTargetValidator.extensionOf(localFile.getFileName().toString());
+                if (FFMPEG_LOCAL_EXTENSIONS.contains(ext)) {
+                    pumpLocalFfmpeg(server, stream, localFile, encoder);
                 } else {
-                    DecodedAudio decoded = AudioFileDecoder.decode(localFile);
-                    short[] mono = MonoResampler.resample(decoded.samples(), decoded.channels(), decoded.sampleRate());
-                    if (mono.length == 0) throw new IOException("El archivo no contiene audio decodificable.");
-                    pumpSamples(server, stream, mono, encoder);
+                    try {
+                        DecodedAudio decoded = AudioFileDecoder.decode(localFile);
+                        short[] mono = MonoResampler.resample(decoded.samples(), decoded.channels(), decoded.sampleRate());
+                        if (mono.length == 0) throw new IOException("El archivo no contiene audio decodificable.");
+                        stream.durationSamples = mono.length;
+                        pumpSamples(server, stream, mono, encoder);
+                    } catch (IOException nativeFailure) {
+                        if (!stream.running.get()) throw nativeFailure;
+                        // MP3/WAV/OGG nativos primero; si el decoder no puede con el archivo
+                        // (p. ej. Opus dentro de un .ogg), se reintenta en streaming con FFmpeg.
+                        try {
+                            pumpLocalFfmpeg(server, stream, localFile, encoder);
+                        } catch (IOException ffmpegFailure) {
+                            nativeFailure.addSuppressed(ffmpegFailure);
+                            throw nativeFailure;
+                        }
+                    }
                 }
             }
             advanceQueue = stream.running.get();
         } catch (IOException e) {
             if (stream.running.get()) {
                 RadioTowersMod.LOGGER.error("Error de audio ({}): {}", track.label(), e.getMessage());
+                LAST_ERROR.put(RadioNetworkManager.normalizeFreq(stream.frequency), truncateError(e.getMessage()));
                 advanceQueue = true;
             }
         } catch (InterruptedException e) {
@@ -415,6 +472,7 @@ public final class AudioStreamManager {
         } catch (RuntimeException e) {
             if (stream.running.get()) {
                 RadioTowersMod.LOGGER.error("Error interno de audio ({}): {}", track.label(), e.getMessage(), e);
+                LAST_ERROR.put(RadioNetworkManager.normalizeFreq(stream.frequency), truncateError(e.getMessage()));
                 advanceQueue = true;
             }
         } finally {
@@ -446,6 +504,7 @@ public final class AudioStreamManager {
             if (seekSeconds != 0) {
                 long seekSamples = (long) seekSeconds * SAMPLE_RATE;
                 offset = (int) Math.max(0, Math.min(samples.length, offset + seekSamples));
+                stream.positionSamples = offset;
                 encoder.resetState();
                 RadioVoicechatPlugin.flushFrequency(stream.frequency);
                 resetPacer = true;
@@ -478,159 +537,16 @@ public final class AudioStreamManager {
             if (!stream.running.get()) return;
             if (stream.hasPendingSeek()) continue;
             offset += count;
+            stream.positionSamples = offset;
             RadioVoicechatPlugin.broadcastOpusFrame(server, stream.frequency, opus);
         }
     }
 
-    /**
-     * Reproduce una fuente web con LavaPlayer en servidor (YouTube/SoundCloud/stream directo).
-     * Devuelve false sin reproducir nada si LavaPlayer no puede cargar la fuente, para que el
-     * llamador caiga al camino yt-dlp/FFmpeg existente cuando el modo es "auto".
-     */
-    private static boolean pumpLavaIfAvailable(MinecraftServer server, ActiveStream stream, TrackRequest track,
-            OpusEncoder encoder) throws IOException, InterruptedException {
-        LavaPlayerBackend.LoadedSource loaded;
-        try {
-            loaded = LavaPlayerBackend.load(track.target());
-        } catch (IOException e) {
-            if ("lavaplayer".equals(audioSourceMode())) throw e;
-            RadioTowersMod.LOGGER.warn("LavaPlayer no pudo cargar {} ({}); se intenta con yt-dlp/FFmpeg.",
-                    track.label(), e.getMessage());
-            return false;
-        }
-
-        String label = (track.isYouTube() ? "YT: " : "STREAM: ") + loaded.title();
-        ENGINE.updateCurrentTrack(stream.frequency, stream.generation,
-                new TrackRequest(track.kind(), track.target(), label));
-        for (LavaPlayerBackend.UpNext next : loaded.upNext()) {
-            ENGINE.enqueue(stream.frequency,
-                    new TrackRequest(track.kind(), next.uri(), (track.isYouTube() ? "YT: " : "STREAM: ") + next.title()),
-                    server);
-        }
-
-        AudioPlayer player = loaded.player();
-        stream.setAuxiliaryPlayer(player);
-        AtomicBoolean ended = new AtomicBoolean(false);
-        AtomicInteger failure = new AtomicInteger(0);
-        player.addListener(new AudioEventAdapter() {
-            @Override
-            public void onTrackEnd(AudioPlayer p, AudioTrack t, AudioTrackEndReason reason) {
-                if (reason.mayStartNext) ended.set(true);
-            }
-
-            @Override
-            public void onTrackException(AudioPlayer p, AudioTrack t, FriendlyException exception) {
-                failure.set(1);
-                ended.set(true);
-            }
-
-            @Override
-            public void onTrackStuck(AudioPlayer p, AudioTrack t, long thresholdMs) {
-                failure.set(2);
-                ended.set(true);
-            }
-        });
-
-        try {
-            FramePacer pacer = new FramePacer();
-            boolean resetPacer = true;
-            while (stream.running.get() && !ended.get()) {
-                if (stream.isPausedAndNoSeek()) {
-                    player.setPaused(true);
-                    RadioVoicechatPlugin.flushFrequency(stream.frequency);
-                    encoder.resetState();
-                    resetPacer = true;
-                    if (!stream.awaitPlayback()) return true;
-                    if (!stream.isPaused()) player.setPaused(false);
-                }
-                int seekSeconds = stream.consumeSeekSeconds();
-                if (seekSeconds != 0) {
-                    AudioTrack playing = player.getPlayingTrack();
-                    long currentMs = playing != null ? playing.getPosition() : 0L;
-                    long targetMs = Math.max(0L, currentMs + seekSeconds * 1000L);
-                    if (playing != null) playing.setPosition(targetMs);
-                    RadioVoicechatPlugin.flushFrequency(stream.frequency);
-                    encoder.resetState();
-                    resetPacer = true;
-                }
-                AudioFrame frame;
-                try {
-                    frame = player.provide(250, TimeUnit.MILLISECONDS);
-                } catch (TimeoutException e) {
-                    // Sin datos todavia (buffering de una fuente lenta): no es un error salvo que el evento ya marco fin/fallo.
-                    if (failure.get() != 0) {
-                        throw new IOException("LavaPlayer no pudo reproducir la fuente.");
-                    }
-                    if (ended.get() || player.getPlayingTrack() == null) break;
-                    continue;
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw e;
-                }
-                if (frame == null) {
-                    // Con timeout > 0, null indica fin de pista.
-                    if (failure.get() != 0) {
-                        throw new IOException("LavaPlayer no pudo reproducir la fuente.");
-                    }
-                    if (ended.get() || player.getPlayingTrack() == null) break;
-                    continue;
-                }
-                short[] mono = pcm16BeStereoToMono(frame.getData());
-                if (mono.length == 0) continue;
-                applyDucking(mono, stream.frequency);
-                byte[] opus = encoder.encode(mono);
-                if (resetPacer) {
-                    pacer.reset();
-                    resetPacer = false;
-                } else {
-                    pacer.pace();
-                }
-                if (stream.isPausedAndNoSeek()) {
-                    RadioVoicechatPlugin.flushFrequency(stream.frequency);
-                    encoder.resetState();
-                    resetPacer = true;
-                    if (!stream.awaitPlayback()) return true;
-                    if (stream.hasPendingSeek()) continue;
-                    opus = encoder.encode(mono);
-                    pacer.reset();
-                }
-                if (!stream.running.get()) return true;
-                if (stream.hasPendingSeek()) continue;
-                RadioVoicechatPlugin.broadcastOpusFrame(server, stream.frequency, opus);
-            }
-            if (failure.get() != 0) {
-                throw new IOException("LavaPlayer no pudo reproducir la fuente.");
-            }
-            return true;
-        } finally {
-            try {
-                player.destroy();
-            } catch (RuntimeException ignored) {
-                // El reproductor ya terminó; nada que limpiar.
-            }
-            stream.clearAuxiliaryPlayer(player);
-        }
-    }
-
-    /** Convierte un frame PCM16 big-endian estéreo de LavaPlayer a mono de 960 muestras. */
-    private static short[] pcm16BeStereoToMono(byte[] pcmBe) {
-        int samples = pcmBe.length / 2;
-        int frames = samples / LavaPlayerBackend.CHANNELS;
-        short[] mono = new short[frames];
-        ByteBuffer buffer = ByteBuffer.wrap(pcmBe).order(ByteOrder.BIG_ENDIAN);
-        for (int i = 0; i < frames; i++) {
-            int left = buffer.getShort(i * LavaPlayerBackend.CHANNELS * 2);
-            int right = buffer.getShort(i * LavaPlayerBackend.CHANNELS * 2 + 2);
-            mono[i] = (short) ((left + right) / 2);
-        }
-        return mono;
-    }
-
-    private static void pumpLocalM4a(MinecraftServer server, ActiveStream stream, Path file, OpusEncoder encoder)
+    private static void pumpLocalFfmpeg(MinecraftServer server, ActiveStream stream, Path file, OpusEncoder encoder)
             throws IOException, InterruptedException {
         String ffmpeg = YoutubeTools.ensureFfmpegAvailable();
         String absolutePath = file.toAbsolutePath().toString();
-        pumpFfmpegProcess(server, stream, encoder, "No se pudo decodificar el audio M4A.", startSeconds -> {
+        pumpFfmpegProcess(server, stream, encoder, "No se pudo decodificar el audio local.", startSeconds -> {
             List<String> command = new ArrayList<>();
             command.add(ffmpeg);
             command.add("-nostdin");
@@ -652,45 +568,15 @@ public final class AudioStreamManager {
         });
     }
 
-    /** Respaldo con FFmpeg para streams directos (SoundCloud/URL) cuando LavaPlayer no está disponible o está desactivado. */
-    private static void pumpStreamFfmpeg(MinecraftServer server, ActiveStream stream, String url, OpusEncoder encoder)
-            throws IOException, InterruptedException {
-        String ffmpeg = YoutubeTools.ensureFfmpegAvailable();
-        pumpFfmpegProcess(server, stream, encoder, "No se pudo reproducir el stream de audio.", startSeconds -> {
-            List<String> command = new ArrayList<>();
-            command.add(ffmpeg);
-            command.add("-nostdin");
-            command.add("-loglevel");
-            command.add("error");
-            command.add("-reconnect");
-            command.add("1");
-            command.add("-reconnect_streamed");
-            command.add("1");
-            command.add("-reconnect_delay_max");
-            command.add("5");
-            if (startSeconds > 0) {
-                command.add("-ss");
-                command.add(Long.toString(startSeconds));
-            }
-            command.addAll(List.of(
-                    "-headers", "User-Agent: Mozilla/5.0\r\n",
-                    "-i", url,
-                    "-vn", "-sn", "-dn",
-                    "-f", "s16le",
-                    "-ar", String.valueOf(SAMPLE_RATE),
-                    "-ac", "1",
-                    "pipe:1"
-            ));
-            return command;
-        });
-    }
-
     private static void pumpYouTube(MinecraftServer server, ActiveStream stream, TrackRequest track, OpusEncoder encoder,
             YoutubeTools.Executables tools) throws IOException, InterruptedException {
         YoutubeMedia media = resolveYoutubeMedia(track.target(), stream, tools.ytDlp());
+        if (media.durationSeconds() > 0) {
+            stream.durationSamples = media.durationSeconds() * SAMPLE_RATE;
+        }
         if (!media.title().isEmpty()) {
             ENGINE.updateCurrentTrack(stream.frequency, stream.generation,
-                    new TrackRequest(AudioTargetValidator.SourceKind.YOUTUBE, track.target(), "YT: " + media.title()));
+                    new TrackRequest(true, track.target(), remoteLabel(track.target(), media.title())));
         }
         pumpFfmpegProcess(server, stream, encoder, "No se pudo reproducir o buscar en el audio de YouTube.", startSeconds -> {
             List<String> command = new ArrayList<>();
@@ -807,6 +693,7 @@ public final class AudioStreamManager {
 
                     RadioVoicechatPlugin.broadcastOpusFrame(server, stream.frequency, opus);
                     positionSamples += FrameAssembler.FRAME_SAMPLES;
+                    stream.positionSamples = positionSamples;
                 }
             } finally {
                 cancelled.set(true);
@@ -891,62 +778,95 @@ public final class AudioStreamManager {
         }
     }
 
-    private static String resolveYoutubeTitle(String url, String ytDlpExecutable)
-            throws IOException, InterruptedException {
-        Process process = new ProcessBuilder(ytDlpExecutable, "--no-warnings", "--no-playlist",
-                "--print", "%(title)s", url).start();
-        CompletableFuture<String> output = collectOutput(process.getInputStream());
-        if (!process.waitFor(20, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            output.cancel(true);
-            return "";
-        }
-        if (process.exitValue() != 0) return "";
-        String title = output.join().strip();
-        if (title.length() > 96) title = title.substring(0, 96);
-        return title;
-    }
-
     private static YoutubeMedia resolveYoutubeMedia(String url, ActiveStream stream, String ytDlpExecutable)
             throws IOException, InterruptedException {
-        Process process = new ProcessBuilder(ytDlpExecutable, "--no-warnings", "--no-playlist", "-f", "bestaudio",
-                "--print", "%(title)s", "--print", "%(url)s", "--print", "%(http_headers)j", url)
-                .start();
-        stream.secondaryProcess = process;
+        Optional<YoutubeResolveCache.CachedMedia> cached = MEDIA_CACHE.media(url);
+        if (cached.isPresent()) {
+            YoutubeResolveCache.CachedMedia hit = cached.get();
+            return new YoutubeMedia(hit.title(), hit.url(), hit.httpHeaders(), hit.durationSeconds(), hit.uploader());
+        }
+        List<String> command = new ArrayList<>(List.of(ytDlpExecutable, "--no-warnings", "--no-playlist",
+                "--skip-download", "-f", "bestaudio/best", "--retries", "3", "--dump-single-json"));
+        applyYtDlpOptions(command);
+        command.add(url);
+        Process process = new ProcessBuilder(command).start();
+        if (stream != null) stream.secondaryProcess = process;
         CompletableFuture<String> output = collectOutput(process.getInputStream());
         CompletableFuture<String> errors = collectOutput(process.getErrorStream());
-        if (!process.waitFor(30, TimeUnit.SECONDS)) {
+        if (!process.waitFor(resolveTimeoutSeconds(), TimeUnit.SECONDS)) {
             process.destroyForcibly();
             output.cancel(true);
             errors.cancel(true);
-            stream.secondaryProcess = null;
-            throw new IOException("YouTube tardó demasiado al resolver la URL del audio.");
+            if (stream != null) stream.secondaryProcess = null;
+            throw new IOException("yt-dlp tardó demasiado al resolver el audio.");
         }
-        stream.secondaryProcess = null;
+        if (stream != null) stream.secondaryProcess = null;
         try {
             String outputText = output.join();
             String errorText = errors.join();
             if (process.exitValue() != 0) {
-                throw new IOException("yt-dlp no pudo obtener el audio de YouTube." + processDiagnostic(errorText));
+                throw new IOException("yt-dlp no pudo obtener el audio." + processDiagnostic(errorText));
             }
-            List<String> lines = outputText.lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
-            if (lines.size() < 2 || lines.size() > 3) {
-                throw new IOException("yt-dlp no devolvió la URL y los encabezados HTTP del audio de YouTube.");
+            YtDlpJsonParser.Media media = YtDlpJsonParser.parseSingle(outputText);
+            String headers;
+            try {
+                headers = ffmpegHttpHeaders(media.httpHeadersJson());
+            } catch (IOException headersError) {
+                headers = defaultHttpHeaders();
             }
-            String title = lines.size() == 3 ? lines.get(0) : "";
-            if (title.length() > 96) title = title.substring(0, 96);
-            String mediaUrl = lines.get(lines.size() - 2);
-            java.net.URI uri = java.net.URI.create(mediaUrl);
-            if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
-                    || uri.getHost() == null) {
-                throw new IOException("yt-dlp devolvió una URL de audio no válida.");
+            try {
+                java.net.URI uri = java.net.URI.create(media.url());
+                if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                        || uri.getHost() == null) {
+                    throw new IOException("yt-dlp devolvió una URL de audio no válida.");
+                }
+            } catch (IllegalArgumentException ex) {
+                throw new IOException("yt-dlp devolvió una URL de audio no válida.", ex);
             }
-            return new YoutubeMedia(title, mediaUrl, ffmpegHttpHeaders(lines.get(lines.size() - 1)));
+            YoutubeMedia resolved = new YoutubeMedia(media.title(), media.url(), headers,
+                    media.durationSeconds(), media.uploader());
+            MEDIA_CACHE.putMedia(url, new YoutubeResolveCache.CachedMedia(
+                    resolved.title(), resolved.url(), resolved.httpHeaders(),
+                    resolved.durationSeconds(), resolved.uploader()));
+            return resolved;
         } catch (JsonParseException e) {
             throw new IOException("yt-dlp devolvió encabezados HTTP no válidos para el audio.", e);
         } catch (java.util.concurrent.CompletionException e) {
             if (e.getCause() instanceof IOException ioException) throw ioException;
-            throw new IOException("No se pudo leer la URL del audio de YouTube.", e);
+            throw new IOException("No se pudo leer la URL del audio.", e);
+        }
+    }
+
+    private static String defaultHttpHeaders() {
+        return "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36\r\n"
+                + "Accept: */*\r\n";
+    }
+
+    /** Añade cookies/proxy de configuración a un comando de yt-dlp cuando están definidos. */
+    private static void applyYtDlpOptions(List<String> command) {
+        String cookies = "";
+        try {
+            cookies = RadioTowersConfig.YTDLP_COOKIES_FILE.get();
+        } catch (RuntimeException ignored) {
+        }
+        if (cookies != null && !cookies.isBlank()) {
+            Path cookiesPath = Path.of(cookies.trim());
+            if (!cookiesPath.isAbsolute()) cookiesPath = Path.of("config", "radiotowers", cookies.trim());
+            if (Files.isRegularFile(cookiesPath)) {
+                command.add("--cookies");
+                command.add(cookiesPath.toAbsolutePath().toString());
+            } else if (COOKIES_WARNED.compareAndSet(false, true)) {
+                RadioTowersMod.LOGGER.warn("ytDlpCookiesFile no existe: {}", cookiesPath.toAbsolutePath());
+            }
+        }
+        String proxy = "";
+        try {
+            proxy = RadioTowersConfig.YTDLP_PROXY.get();
+        } catch (RuntimeException ignored) {
+        }
+        if (proxy != null && !proxy.isBlank()) {
+            command.add("--proxy");
+            command.add(proxy.trim());
         }
     }
 
@@ -966,52 +886,102 @@ public final class AudioStreamManager {
             }
             result.append(name).append(": ").append(text).append("\r\n");
         }
-        if (result.isEmpty()) {
-            throw new IOException("yt-dlp no devolvió los encabezados HTTP necesarios para reproducir el audio.");
-        }
+        if (result.isEmpty()) return defaultHttpHeaders();
         return result.toString();
     }
 
-    private static List<YouTubePlaylistResolver.Video> resolveYoutubePlaylist(
-            String url, ActiveStream stream, String ytDlpExecutable
-    )
-            throws IOException, InterruptedException {
-        if (!YouTubePlaylistResolver.isPlaylistUrl(url)) return List.of();
+    private static List<YtDlpJsonParser.Entry> resolveRemoteEntries(
+            String target, ActiveStream stream, String ytDlpExecutable
+    ) throws IOException, InterruptedException {
+        Optional<List<YtDlpJsonParser.Entry>> cached = MEDIA_CACHE.entries(target);
+        if (cached.isPresent()) return cached.get();
+
+        List<String> command = new ArrayList<>(List.of(ytDlpExecutable, "--flat-playlist", "--no-warnings",
+                "-J", "--playlist-end", String.valueOf(YouTubePlaylistResolver.MAX_TRACKS), "--retries", "3"));
+        applyYtDlpOptions(command);
+        command.add(target);
         Process process;
         try {
-            process = new ProcessBuilder(ytDlpExecutable, "--flat-playlist", "--no-warnings", "--playlist-end",
-                    String.valueOf(YouTubePlaylistResolver.MAX_TRACKS),
-                    "--print", "%(id)s||%(title)s", url)
-                    .start();
+            process = new ProcessBuilder(command).start();
         } catch (IOException e) {
-            throw new IOException("No se pudo iniciar yt-dlp para procesar la lista de YouTube.", e);
+            throw new IOException("No se pudo iniciar yt-dlp para leer el enlace.", e);
         }
         if (stream != null) stream.secondaryProcess = process;
         CompletableFuture<String> output = collectOutput(process.getInputStream());
         CompletableFuture<String> errors = collectOutput(process.getErrorStream());
-        if (!process.waitFor(30, TimeUnit.SECONDS)) {
+        if (!process.waitFor(resolveTimeoutSeconds(), TimeUnit.SECONDS)) {
             process.destroyForcibly();
             output.cancel(true);
             errors.cancel(true);
             if (stream != null) stream.secondaryProcess = null;
-            throw new IOException("YouTube tardó demasiado al cargar la lista. Inténtalo de nuevo.");
+            throw new IOException("yt-dlp tardó demasiado al leer el enlace.");
         }
         if (stream != null) stream.secondaryProcess = null;
-        List<String> lines;
+        List<YtDlpJsonParser.Entry> entries;
         try {
             String outputText = output.join();
             String errorText = errors.join();
             if (process.exitValue() != 0) {
-                throw new IOException("No se pudo leer la lista de YouTube." + processDiagnostic(errorText));
+                throw new IOException("yt-dlp no pudo leer el enlace." + processDiagnostic(errorText));
             }
-            lines = outputText.lines().limit(YouTubePlaylistResolver.MAX_TRACKS).toList();
+            entries = YtDlpJsonParser.parsePlaylist(outputText, YouTubePlaylistResolver.MAX_TRACKS);
         } catch (java.util.concurrent.CompletionException e) {
             if (e.getCause() instanceof IOException ioException) throw ioException;
-            throw new IOException("No se pudo leer la respuesta de YouTube.", e);
+            throw new IOException("No se pudo leer la respuesta de yt-dlp.", e);
         }
-        List<YouTubePlaylistResolver.Video> videos = YouTubePlaylistResolver.parse(lines);
-        if (videos.isEmpty()) throw new IOException("No se encontraron videos reproducibles en esa lista.");
-        return videos;
+        if (AudioTargetValidator.isSearchTarget(target)) {
+            // La búsqueda web se queda con el primer resultado.
+            entries = entries.isEmpty() ? List.of() : List.of(entries.getFirst());
+        }
+        if (!entries.isEmpty()) MEDIA_CACHE.putEntries(target, entries);
+        return entries;
+    }
+
+    /** Metadatos de un destino (remoto o local) para grabar en casetes. */
+    public record RemoteMetadata(String title, long durationSeconds, String uploader, String source) {}
+
+    public static RemoteMetadata resolveMetadata(String target) throws IOException, InterruptedException {
+        String clean = target == null ? "" : target.trim();
+        AudioTargetValidator.Validation validation = AudioTargetValidator.validate(
+                clean, AUDIO_DIR, youtubeEnabled(), genericLinksEnabled());
+        if (!validation.valid()) throw new IOException(validation.errorComponent().getString());
+        if (!validation.youtube()) {
+            return new RemoteMetadata(Path.of(clean).getFileName().toString(), -1, "", "local");
+        }
+        YoutubeTools.Executables tools = YoutubeTools.ensureAvailable();
+        YoutubeMedia media = resolveYoutubeMedia(clean, null, tools.ytDlp());
+        String title = media.title().isEmpty() ? clean : media.title();
+        return new RemoteMetadata(title, media.durationSeconds(),
+                media.uploader() == null ? "" : media.uploader(), sourceOf(clean));
+    }
+
+    public static CompletableFuture<RemoteMetadata> resolveMetadataAsync(String target) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return resolveMetadata(target);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new java.util.concurrent.CompletionException(e);
+            } catch (IOException e) {
+                throw new java.util.concurrent.CompletionException(e);
+            }
+        });
+    }
+
+    /** Origen legible para casetes: "youtube", "link", "search" o "local". */
+    public static String sourceOf(String target) {
+        if (target == null) return "local";
+        String clean = target.trim();
+        if (AudioTargetValidator.isSearchTarget(clean)) return "search";
+        if (AudioTargetValidator.looksLikeHttpUrl(clean)) {
+            try {
+                String host = java.net.URI.create(clean).getHost();
+                return AudioTargetValidator.isYouTubeHost(host) ? "youtube" : "link";
+            } catch (RuntimeException ignored) {
+                return "link";
+            }
+        }
+        return "local";
     }
 
     private static CompletableFuture<String> collectOutput(InputStream input) {
@@ -1047,6 +1017,8 @@ public final class AudioStreamManager {
         private final Object playbackLock = new Object();
         private boolean paused;
         private int pendingSeekSeconds;
+        private volatile long positionSamples;
+        private volatile long durationSamples = -1;
         private boolean finished;
         private volatile Process primaryProcess;
         private volatile Process secondaryProcess;
@@ -1088,16 +1060,6 @@ public final class AudioStreamManager {
 
         private void clearPrimaryProcess(Process process) {
             if (primaryProcess == process) primaryProcess = null;
-        }
-
-        private volatile AudioPlayer auxiliaryPlayer;
-
-        private void setAuxiliaryPlayer(AudioPlayer player) {
-            this.auxiliaryPlayer = player;
-        }
-
-        private void clearAuxiliaryPlayer(AudioPlayer player) {
-            if (auxiliaryPlayer == player) auxiliaryPlayer = null;
         }
 
         private void setAuxiliaryThread(Thread auxiliaryThread) {
@@ -1144,6 +1106,16 @@ public final class AudioStreamManager {
             return true;
         }
 
+        @Override
+        public long positionSeconds() {
+            return positionSamples / SAMPLE_RATE;
+        }
+
+        @Override
+        public long durationSeconds() {
+            return durationSamples < 0 ? -1 : durationSamples / SAMPLE_RATE;
+        }
+
         private boolean finishIfNoSeekPending() {
             synchronized (playbackLock) {
                 if (pendingSeekSeconds != 0) return false;
@@ -1164,13 +1136,6 @@ public final class AudioStreamManager {
         @Override
         public void stop() {
             finish();
-            if (auxiliaryPlayer != null) {
-                try {
-                    auxiliaryPlayer.destroy();
-                } catch (RuntimeException ignored) {
-                    // El reproductor ya terminó; nada que limpiar.
-                }
-            }
             destroyProcess(primaryProcess);
             destroyProcess(secondaryProcess);
             if (auxiliaryThread != null) auxiliaryThread.interrupt();

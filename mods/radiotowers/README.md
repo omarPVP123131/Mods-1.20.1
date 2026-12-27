@@ -1,79 +1,44 @@
-# RadioTowers — fuente LavaPlayer en servidor (cambio 003)
+# RadioTowers 5.1.4 mejorada (NeoForge 1.21.1)
 
-RadioTowers 5.2.0 (NeoForge 1.21.1) con un motor de fuentes web ejecutándose
-**en el servidor**: YouTube, SoundCloud y streams http(s) directos se resuelven
-con [LavaPlayer](https://github.com/lavalink-devs/lavaplayer) dentro del propio
-jar del mod (Jar-in-Jar, sin binarios externos que descargar), el audio llega
-como PCM 48 kHz y entra al pipeline que ya existía (→ Opus → Simple Voice
-Chat), con ducking, alcance por antena, repetidores y energía FE intactos.
+RadioTowers 5.1.4 recuperada de Drive (fuentes propias del autor) con una serie
+de mejoras que **mantienen intacto el motor yt-dlp/FFmpeg → PCM 48 kHz → Opus
+(Simple Voice Chat)**: alcance por antena, repetidores, ducking, energía FE y
+colas por frecuencia no cambian. Ver `upstream.txt` (procedencia) y el workflow
+[`build-radiotowers.yml`](../../.github/workflows/build-radiotowers.yml), que
+compila + prueba (`gradle build`) y hace smoke test de arranque del servidor.
 
-Es la ruta B de la propuesta de combinación con IAmMusicPlayer Renewed:
-se rescata el *motor de fuentes* estilo LavaPlayer, pero corriendo en servidor
-y alimentando la red de RadioTowers, en vez de decodificar en cada cliente.
+> Estado: la antigua ruta 5.2.0 con LavaPlayer quedó **aparcada** (respaldo en
+> el entorno del autor); esta es la línea vigente.
 
-## Por qué el proyecto viene copiado (no clonado)
+## Mejoras sobre la 5.1.4 original
 
-RadioTowers es el mod propio del autor y su fuente vive en su Drive privado;
-no hay upstream público que clonar en CI. Por eso `project/` contiene el
-proyecto completo versionado (base 5.1.4 recuperada de Drive — fuentes `.java`
-sueltas + recursos extraídos del jar construido 5.1.4 — con el cambio 003 ya
-incluido) y el workflow [`build-radiotowers.yml`](../../.github/workflows/build-radiotowers.yml)
-compila directo sobre él. Ver `upstream.txt` (procedencia y versiones fijadas).
-
-## Cambio 003 — qué toca
-
-| Archivo | Cambio |
+| Área | Qué incluye |
 |---|---|
-| `audio/LavaPlayerBackend.java` *(nuevo)* | `DefaultAudioPlayerManager` con YouTube moderno (`dev.lavalink.youtube:v2`), SoundCloud y HTTP. Carga fuentes con timeout de 45 s, expone `load()` (reproduce) y `resolve()` (solo títulos/expansión de cola), y devuelve el resto de la playlist como `UpNext`. Solo se *usa* la librería pública LavaPlayer (Apache-2.0); no se porta código de IMPR (LGPL). |
-| `audio/AudioStreamManager.java` | `TrackRequest` ahora lleva `SourceKind` (LOCAL/YOUTUBE/STREAM). Nueva rama `pumpLavaIfAvailable`: PCM estéreo BE → mono 960 muestras → ducking → Opus, con pausa/seek reales sobre el player de LavaPlayer (`setPaused`/`setPosition`) y cierre en `stop()`. Rama nueva `pumpStreamFfmpeg` como respaldo FFmpeg-por-URL para streams. La resolución de títulos en cola también usa LavaPlayer cuando está preferido. Colas, loop, seek ±600 s y generación por frecuencia **no cambian**. |
-| `audio/AudioTargetValidator.java` | Clasifica destinos en LOCAL / YOUTUBE / **STREAM** (cualquier http(s) válido con host y sin userinfo). `validate(..., allowStreams)` nuevo; la sobrecarga clásica de 3 args conserva el comportamiento previo (sin streams). Errores nuevos: `error.url.invalid_stream`, `error.url.stream_disabled` (con traducciones en/es). |
-| `RadioTowersConfig.java` | Claves nuevas: `audioSourceMode` (ver abajo) y `allowStreams` (default `true`). |
-| `client/RadioTransmitterScreen.java` | La pestaña de enlace acepta URLs web si YouTube **o** streams están permitidos (antes exigía YouTube). |
-| `command/RadioCommands.java` | `/radio record` valida también streams cuando `allowStreams` está activo. |
-| `build.gradle` / `gradle.properties` | Repositorio Lavalink + `jarJar` de `dev.arbjerg:lavaplayer:2.2.6` y `dev.lavalink.youtube:v2:1.18.0` (transitivas incluidas: lava-common, httpclient, jackson, rhino, nanojson, natives…). `mod_version` 5.1.4 → **5.2.0**. |
-| `assets/.../lang/{en_us,es_es,es_mx}.json` | 2 claves nuevas de error de URL/stream. |
-| `test/.../AudioCoreTest.java` | Tests del clasificador de streams y de `normalizeMode`. |
+| **YouTube robusto** | Resolución por `--dump-single-json` (título, URL, `http_headers`, duración y autor buscados **por nombre**, sin parsear líneas posicionales), caché TTL 5 min de medios y listas, formato `bestaudio/best`, `--retries 3`, timeout configurable. Los errores de reproducción se muestran en la consola del transmisor. Cookies (`--cookies`) y proxy opcionales por config. |
+| **Fuentes y búsqueda** | Enlaces genéricos vía yt-dlp (SoundCloud, Bandcamp, Twitch, radios…) con bloqueo de destinos locales/privados; botón **Buscar en web** en la pestaña LINK (`ytsearch5:` → primer resultado); listas genéricas expandidas con `--flat-playlist -J`. |
+| **Estación** | Playlist persistente por frecuencia en `SavedData` (sobrevive reinicios; v2 compatible con v1) con `/radio playlist save\|load\|list\|delete <frecuencia>`; botón de **shuffle** junto al loop; progreso `posición / duración` de la pista actual en la pantalla. Reordenar cola con ↑/↓ ya existía y se mantiene. |
+| **Casetes** | Guardan además duración, origen (YouTube/enlace/búsqueda/local) y autor, visibles en el tooltip. `/radio record <destino>` sin título resuelve los metadatos solo; `/radio recordnow` graba **lo que suena** en tu frecuencia sintonizada. |
+| **Locales** | Subcarpetas seguras dentro de `config/radiotowers/audio/` (rutas relativas confinadas al directorio, sin `..` ni saltos por symlink); FLAC, Opus, WebM y AAC decodificados por FFmpeg en streaming (MP3/WAV/OGG siguen nativos, con reintento FFmpeg si el decoder falla). Listados de hasta 512 archivos. |
+| **Operación** | `/radio tools` (rutas y versiones de yt-dlp/FFmpeg, autodescarga y último chequeo, en segundo plano). Config nueva: `allowGenericLinks`, `ytDlpCookiesFile`, `ytDlpProxy`, `resolveTimeoutSeconds` y `maxSimultaneousStreams`. |
 
-## Configuración (`config/radiotowers-common.toml` aprox.)
+## Comandos nuevos
 
-- `audioSourceMode = "auto"` *(defecto)*: prueba LavaPlayer primero; si no
-  puede cargar la fuente, cae a yt-dlp/FFmpeg (YouTube) o FFmpeg-por-URL
-  (streams). `"lavaplayer"`: solo LavaPlayer, sin descargar binarios.
-  `"ffmpeg"`: comportamiento anterior a 5.2.0 (yt-dlp + FFmpeg), por si algo
-  falla en LavaPlayer en un servidor concreto — es el interruptor de rollback.
-- `allowStreams = true` *(defecto)*: admite SoundCloud y URLs http(s)
-  directas. Con `false`, solo archivos locales y YouTube (comportamiento 5.1.4).
-- `allowYoutube` sigue mandando sobre los enlaces de YouTube como antes.
+```
+/radio playlist save <frecuencia>     Guardar la cola actual (+ la que suena) como playlist de esa frecuencia
+/radio playlist load <frecuencia>     Cargar la playlist guardada en la cola
+/radio playlist list                  Listar frecuencias con playlist guardada
+/radio playlist delete <frecuencia>   Borrar la playlist guardada
+/radio recordnow                      Grabar en el casete en mano lo que suena en tu frecuencia
+/radio tools                          (OP) Diagnóstico de yt-dlp/FFmpeg
+/radio record <destino> [título]      Sin título: resuelve título/duración/autor solo
+```
 
-## Cómo probarlo
+## Notas técnicas
 
-1. Descarga el jar `radiotowers-5.2.0.jar` del artifact de la corrida de CI
-   (pestaña Actions → corrida → Artifacts; anónimo devuelve 401, hay que entrar
-   con sesión).
-2. En una **instancia de prueba aparte** (nunca sobre el pack real sin backup),
-   reemplaza el jar de RadioTowers por este — nada más cambia: Simple Voice
-   Chat sigue siendo el transporte, no hacen falta yt-dlp/ffmpeg compilados
-   a mano para las fuentes web en modo `auto`/`lavaplayer`.
-3. En el transmisor, pestaña YouTube/URL: pega un enlace de YouTube, uno de
-   SoundCloud o un stream directo (mp3/aac). También sirve `/radio stream`.
-   Con listas de YouTube la primera pista suena y el resto entra a la cola.
-
-Limitaciones conocidas de esta primera versión:
-
-- El smoke de CI solo verifica arranque del servidor (`Done` sin
-  `ResolutionException`) y el contenido del jar; la reproducción real de
-  YouTube/SoundCloud se valida a mano en el cliente (los natives de
-  LavaPlayer son por plataforma: Windows/Linux x64).
-- YouTube puede limitar IPs de servidor compartidas; si LavaPlayer falla al
-  cargar, en `auto` se usa yt-dlp/FFmpeg como respaldo.
-- La pestaña de la UI sigue llamándose «YouTube / URL»; renombrarla y el
-  cassette que *graba* la canción son fases siguientes.
-
-## CI
-
-- `build`: `gradle build` (Java 21, Gradle 8.10.2 vía setup-gradle; el
-  proyecto no trae wrapper) + tests + `scripts/verify-lava-jar.py` (clases del
-  motor y Jar-in-Jar declarados) → artifact
-  `radiotowers-con-lavaplayer`.
-- `smoke-server`: servidor NeoForge 21.1.172 aislado con este jar + Simple
-  Voice Chat 1.21.1-2.6.22 fijado (`test-server/downloads.txt`), hasta `Done`.
+- `YtDlpJsonParser` y `YoutubeResolveCache` son clases puras (sin Minecraft) y
+  están cubiertas por tests (`YtDlpJsonParserTest`), igual que el validador
+  (subcarpetas, genéricos, búsqueda) y el shuffle del motor (`RadioAudioEngine`).
+- `RadioNetworkSavedData` pasa a formato v2 añadiendo la lista `Playlists`;
+  los datos v1 siguen cargando igual (las listas nuevas simplemente no existen).
+- `StationStatePayload` añade al final `lastError`, `positionSeconds`,
+  `durationSeconds` y `shuffle` (emisor y receptor son el mismo mod).

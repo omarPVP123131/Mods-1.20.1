@@ -4,8 +4,10 @@
 #
 # Diferencia con ars-nouveau: radiotowers es el mod propio del autor (fuente
 # privada en Drive), asi que no hay upstream clonable ni parche que aplicar:
-# el proyecto viaja versionado en mods/radiotowers/project/ (base 5.1.4 +
-# cambio 003 ya incluido) y aqui se compila directamente.
+# el proyecto viaja versionado en mods/radiotowers/project/ (base 5.1.4 de Drive +
+# mejoras propias: resolucion yt-dlp por JSON con cache, enlaces genericos y busqueda
+# web, playlists persistentes por frecuencia con shuffle, casetes con metadatos,
+# subcarpetas locales y /radio tools) y aqui se compila directamente.
 name: ci · radiotowers
 
 on:
@@ -80,13 +82,10 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Verificar jar (clases del motor + Jar-in-Jar de LavaPlayer)
-        run: python3 "$MOD_DIR/scripts/verify-lava-jar.py" --jar-dir "$PROJECT_DIR/build/libs"
-
       - name: Subir jar como artifact de esta corrida
         uses: actions/upload-artifact@v4
         with:
-          name: radiotowers-con-lavaplayer
+          name: radiotowers-5.1.4-mejorado
           path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
           retention-days: 14
@@ -120,7 +119,7 @@ jobs:
       - name: Bajar RadioTowers del job build (misma corrida)
         uses: actions/download-artifact@v4
         with:
-          name: radiotowers-con-lavaplayer
+          name: radiotowers-5.1.4-mejorado
           path: build/rt-artifact
 
       - name: Crear carpeta del servidor de prueba
