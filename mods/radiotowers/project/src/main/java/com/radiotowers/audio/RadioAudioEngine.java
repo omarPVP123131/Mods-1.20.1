@@ -100,6 +100,13 @@ public final class RadioAudioEngine<T, C> {
         if (slot.current == null) launchNext(frequency, slot);
     }
 
+    /** Inserta la pista al frente de la cola (suena a continuación). Si no hay nada, suena ya. */
+    public synchronized void enqueueNext(double frequency, T track, C context) {
+        Slot<T, C> slot = slot(frequency);
+        slot.queue.add(0, new QueuedTrack<>(track, context));
+        if (slot.current == null) launchNext(frequency, slot);
+    }
+
     public synchronized void playNow(double frequency, T track, C context) {
         Slot<T, C> slot = slot(frequency);
         if (slot.currentTrack != null) {

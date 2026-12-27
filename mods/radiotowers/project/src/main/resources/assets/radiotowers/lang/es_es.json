@@ -312,7 +312,7 @@
   "command.radiotowers.playlist.deleted": "Playlist de %s eliminada.",
   "command.radiotowers.playlist.empty": "Aún no hay playlists guardadas. Usa /radio playlist save <frecuencia>.",
   "command.radiotowers.playlist.header": "Playlists de estaciones guardadas:",
-  "command.radiotowers.playlist.line": "%s — %s pista(s)",
+  "command.radiotowers.playlist.line": "%s · %s · %s pista(s)",
   "command.radiotowers.tools.checking": "Comprobando yt-dlp y FFmpeg…",
   "command.radiotowers.tools.failed": "La comprobación de herramientas falló: %s",
   "command.radiotowers.tools.ytdlp": "yt-dlp: %s (%s)",
@@ -335,5 +335,17 @@
   "screen.radiotowers.transmitter.shuffle.off": "Aleatorio: no",
   "screen.radiotowers.transmitter.shuffle.tooltip": "Activar o desactivar el orden aleatorio de la cola",
   "screen.radiotowers.transmitter.search_web": "Buscar en web",
-  "screen.radiotowers.transmitter.search_web.tooltip": "Busca el texto en YouTube y reproduce el primer resultado"
+  "screen.radiotowers.transmitter.search_web.tooltip": "Buscar en YouTube y elegir un resultado",
+  "message.radiotowers.status.next": "Suena a continuación: %s",
+  "message.radiotowers.error.search_none": "Sin resultados para '%s'.",
+  "message.radiotowers.error.search_failed": "La búsqueda falló: %s",
+  "command.radiotowers.playlist.saved_named": "Guardadas %s pista(s) como playlist '%s' de %s.",
+  "command.radiotowers.playlist.default_name": "predeterminada",
+  "command.radiotowers.playlist.exported": "Playlist exportada a %s (%s pistas).",
+  "command.radiotowers.playlist.imported": "Importadas %s pistas desde %s en %s.",
+  "command.radiotowers.playlist.file_none": "No existe el archivo de playlist %s.",
+  "screen.radiotowers.transmitter.search.results_found": "%s resultado(s)",
+  "screen.radiotowers.transmitter.search.results": "Resultados para '%s'",
+  "screen.radiotowers.transmitter.song.next.tooltip": "Reproducir a continuación",
+  "screen.radiotowers.transmitter.search_result.tooltip": "Clic para reproducir este resultado ahora"
 }

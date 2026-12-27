@@ -47,6 +47,7 @@ class YtDlpJsonParserTest {
         assertEquals(61, entries.get(0).durationSeconds());
         assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ", entries.get(1).url());
         assertEquals("Two", entries.get(1).title());
+        assertEquals("", entries.get(0).uploader());
     }
 
     @Test
@@ -69,7 +70,7 @@ class YtDlpJsonParserTest {
         assertTrue(cache.media("https://youtu.be/x").isEmpty());
 
         cache.putEntries("https://example.com/list",
-                List.of(new YtDlpJsonParser.Entry("https://example.com/1", "One", 3)));
+                List.of(new YtDlpJsonParser.Entry("https://example.com/1", "One", 3, "canal")));
         assertEquals(1, cache.entries("https://example.com/list").orElseThrow().size());
         assertTrue(cache.entries("https://example.com/otra").isEmpty());
     }

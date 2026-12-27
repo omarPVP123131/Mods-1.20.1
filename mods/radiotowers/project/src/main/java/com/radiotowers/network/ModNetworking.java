@@ -48,6 +48,7 @@ public final class ModNetworking {
         registrar.playToClient(OpenRadioScreenPayload.TYPE, OpenRadioScreenPayload.STREAM_CODEC, ModNetworking::handleOpenScreen);
         registrar.playToClient(LocalAudioFilesPayload.TYPE, LocalAudioFilesPayload.STREAM_CODEC, ModNetworking::handleLocalAudioFiles);
         registrar.playToClient(StationStatePayload.TYPE, StationStatePayload.STREAM_CODEC, ModNetworking::handleStationState);
+        registrar.playToClient(StationSearchPayload.TYPE, StationSearchPayload.STREAM_CODEC, ModNetworking::handleStationSearch);
         registrar.playToServer(RadioActionPayload.TYPE, RadioActionPayload.STREAM_CODEC, ModNetworking::handleRadioAction);
     }
 
@@ -193,6 +194,19 @@ public final class ModNetworking {
                 ClientScreenOpener.updateLocalAudio(payload.pos(), payload.files());
             }
         });
+    }
+
+    private static void handleStationSearch(StationSearchPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                ClientScreenOpener.showSearchResults(payload);
+            }
+        });
+    }
+
+    private static String truncateText(String text, int max) {
+        if (text == null) return "";
+        return text.length() > max ? text.substring(0, max) : text;
     }
 
     private static void handleStationState(StationStatePayload payload, IPayloadContext context) {
@@ -366,6 +380,50 @@ public final class ModNetworking {
                     player.displayClientMessage(RadioText.radio(shuffle
                             ? "message.radiotowers.status.shuffle_on"
                             : "message.radiotowers.status.shuffle_off"), true);
+                    pushState(player);
+                }
+                case SEARCH_VIDEOS -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    String query = payload.text() == null ? "" : payload.text().trim();
+                    if (query.isEmpty()) return;
+                    BlockPos searchPos = tx.getBlockPos();
+                    var searchServer = player.getServer();
+                    java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                                try {
+                                    return AudioStreamManager.resolveSearchResults(query);
+                                } catch (Exception e) {
+                                    throw new java.util.concurrent.CompletionException(e);
+                                }
+                            })
+                            .whenComplete((entries, failure) -> searchServer.execute(() -> {
+                                if (failure != null) {
+                                    Throwable cause = failure.getCause();
+                                    String detail = cause == null ? "?" : String.valueOf(cause.getMessage());
+                                    player.displayClientMessage(RadioText.error("message.radiotowers.error.search_failed", detail), true);
+                                    return;
+                                }
+                                if (entries == null || entries.isEmpty()) {
+                                    player.displayClientMessage(RadioText.error("message.radiotowers.error.search_none", query), true);
+                                    return;
+                                }
+                                List<StationSearchPayload.SearchEntry> results = new ArrayList<>();
+                                for (var entry : entries) {
+                                    if (results.size() >= StationSearchPayload.MAX_RESULTS) break;
+                                    results.add(new StationSearchPayload.SearchEntry(
+                                            truncateText(entry.url(), 256),
+                                            truncateText(entry.title(), 128),
+                                            (int) Math.max(-1, Math.min(Integer.MAX_VALUE, entry.durationSeconds())),
+                                            truncateText(entry.uploader(), 128)));
+                                }
+                                PacketDistributor.sendToPlayer(player,
+                                        new StationSearchPayload(searchPos, truncateText(query, 200), results));
+                            }));
+                }
+                case PLAY_NEXT_MEDIA -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    sendMediaFeedback(player, AudioStreamManager.enqueueNext(player.getServer(), tx.getFrequency(), payload.text()));
                     pushState(player);
                 }
                 case SEARCH_YOUTUBE -> {

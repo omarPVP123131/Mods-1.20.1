@@ -196,6 +196,25 @@ class RadioAudioEngineTest {
         assertEquals("q1", c.getCurrentTrack(98.5).orElseThrow());
     }
 
+    @Test
+    void enqueueNextInsertsAtFrontAndPlaysImmediatelyWhenIdle() {
+        Map<String, Long> generations = new ConcurrentHashMap<>();
+        RadioAudioEngine<String, String> engine = new RadioAudioEngine<>((frequency, track, context, generation) -> {
+            generations.put(track, generation);
+            return new FakeHandle();
+        }, (track, error) -> fail(error));
+
+        engine.enqueueNext(98.5, "first", "");
+        assertEquals("first", engine.getCurrentTrack(98.5).orElseThrow());
+        engine.enqueue(98.5, "queued-a", "");
+        engine.enqueue(98.5, "queued-b", "");
+        engine.enqueueNext(98.5, "urgent", "");
+        assertEquals(List.of("urgent", "queued-a", "queued-b"),
+                engine.getQueueTracks(98.5));
+        engine.complete(98.5, generations.get("first"), true);
+        assertEquals("urgent", engine.getCurrentTrack(98.5).orElseThrow());
+    }
+
     private static final class FakeHandle implements RadioAudioEngine.PlaybackHandle {
         private boolean stopped;
         private boolean paused;

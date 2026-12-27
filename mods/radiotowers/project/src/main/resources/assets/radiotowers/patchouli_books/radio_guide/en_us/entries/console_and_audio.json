@@ -22,6 +22,11 @@
       "type": "patchouli:text",
       "title": "Commands & cassettes",
       "text": "/radio list, play, stream, queue, nowplaying, skip, clearqueue, and stop manage playback via commands. Hold a cassette and run /radio record <file/URL> [title], then right-click a transmitter to queue it."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Search, play next & playlists",
+      "text": "The » button on any song or search result plays it next, right after the current track. In the Link tab, Search web now lists results (title, channel and duration): click one to play it, » to play it next, or + to queue it. Station playlists can have names: /radio playlist save <frequency> [name], and load/delete take the same optional name. You can also share playlists as files: export writes an .m3u to config/radiotowers/audio/playlists/, and import <frequency> <file> [name] reads one back."
     }
   ]
 }

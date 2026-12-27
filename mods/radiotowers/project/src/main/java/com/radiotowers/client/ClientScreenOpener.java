@@ -1,6 +1,7 @@
 package com.radiotowers.client;
 
 import com.radiotowers.network.OpenRadioScreenPayload;
+import com.radiotowers.network.StationSearchPayload;
 import com.radiotowers.network.StationDirectoryPayload;
 import com.radiotowers.network.StationStatePayload;
 import net.minecraft.client.Minecraft;
@@ -39,6 +40,13 @@ public final class ClientScreenOpener {
             txScreen.applyState(payload);
         } else if (screen instanceof RadioReceiverScreen rxScreen) {
             rxScreen.applyState(payload);
+        }
+    }
+
+    public static void showSearchResults(StationSearchPayload payload) {
+        var screen = Minecraft.getInstance().screen;
+        if (screen instanceof RadioTransmitterScreen txScreen) {
+            txScreen.showSearchResults(payload);
         }
     }
 

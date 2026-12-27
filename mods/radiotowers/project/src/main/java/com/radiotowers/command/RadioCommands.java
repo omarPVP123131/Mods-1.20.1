@@ -1,6 +1,7 @@
 package com.radiotowers.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -8,6 +9,7 @@ import com.radiotowers.RadioTowersConfig;
 import com.radiotowers.audio.AudioStreamManager;
 import com.radiotowers.audio.AudioStreamManager.TrackRequest;
 import com.radiotowers.audio.AudioTargetValidator;
+import com.radiotowers.audio.M3uPlaylistIO;
 import com.radiotowers.audio.YoutubeTools;
 import com.radiotowers.item.CassetteTapeItem;
 import com.radiotowers.util.RadioText;
@@ -33,6 +35,9 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 public final class RadioCommands {
     private RadioCommands() {}
@@ -227,68 +232,39 @@ public final class RadioCommands {
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.literal("save")
                                 .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
-                                        .executes(ctx -> {
-                                            double freq = RadioNetworkManager.normalizeFreq(
-                                                    DoubleArgumentType.getDouble(ctx, "frequency"));
-                                            List<RadioNetworkSavedData.PlaylistEntry> tracks = new ArrayList<>();
-                                            AudioStreamManager.getCurrentRequest(freq).ifPresent(req ->
-                                                    tracks.add(new RadioNetworkSavedData.PlaylistEntry(req.target(), req.label())));
-                                            for (TrackRequest queued : AudioStreamManager.snapshotQueue(freq)) {
-                                                tracks.add(new RadioNetworkSavedData.PlaylistEntry(queued.target(), queued.label()));
-                                            }
-                                            RadioNetworkSavedData.get(ctx.getSource().getServer()).savePlaylist(freq, tracks);
-                                            int count = tracks.size();
-                                            ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.saved", count, freqText(freq)), false);
-                                            return 1;
-                                        })))
+                                        .executes(ctx -> playlistSave(ctx.getSource(), freqArg(ctx), ""))
+                                        .then(Commands.argument("nombre", StringArgumentType.greedyString())
+                                                .executes(ctx -> playlistSave(ctx.getSource(), freqArg(ctx),
+                                                        StringArgumentType.getString(ctx, "nombre"))))))
                         .then(Commands.literal("load")
                                 .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
-                                        .executes(ctx -> {
-                                            double freq = RadioNetworkManager.normalizeFreq(
-                                                    DoubleArgumentType.getDouble(ctx, "frequency"));
-                                            List<RadioNetworkSavedData.PlaylistEntry> saved =
-                                                    RadioNetworkSavedData.get(ctx.getSource().getServer()).getPlaylist(freq);
-                                            if (saved.isEmpty()) {
-                                                ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.none", freqText(freq)), false);
-                                                return 0;
-                                            }
-                                            List<TrackRequest> requests = new ArrayList<>();
-                                            for (RadioNetworkSavedData.PlaylistEntry entry : saved) {
-                                                requests.add(new TrackRequest(
-                                                        !AudioStreamManager.sourceOf(entry.target()).equals("local"),
-                                                        entry.target(), entry.label()));
-                                            }
-                                            int added = AudioStreamManager.enqueueRequests(
-                                                    ctx.getSource().getServer(), freq, requests);
-                                            ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.loaded", added, freqText(freq)), false);
-                                            return added;
-                                        })))
+                                        .executes(ctx -> playlistLoad(ctx.getSource(), freqArg(ctx), ""))
+                                        .then(Commands.argument("nombre", StringArgumentType.greedyString())
+                                                .executes(ctx -> playlistLoad(ctx.getSource(), freqArg(ctx),
+                                                        StringArgumentType.getString(ctx, "nombre"))))))
                         .then(Commands.literal("list")
-                                .executes(ctx -> {
-                                    RadioNetworkSavedData data = RadioNetworkSavedData.get(ctx.getSource().getServer());
-                                    List<Double> frequencies = data.playlistFrequencies();
-                                    if (frequencies.isEmpty()) {
-                                        ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.empty"), false);
-                                        return 0;
-                                    }
-                                    ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.header"), false);
-                                    for (double freq : frequencies) {
-                                        int count = data.playlistSize(freq);
-                                        ctx.getSource().sendSuccess(() -> radio("command.radiotowers.playlist.line", freqText(freq), count), false);
-                                    }
-                                    return frequencies.size();
-                                }))
+                                .executes(ctx -> playlistList(ctx.getSource())))
                         .then(Commands.literal("delete")
                                 .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
-                                        .executes(ctx -> {
-                                            double freq = RadioNetworkManager.normalizeFreq(
-                                                    DoubleArgumentType.getDouble(ctx, "frequency"));
-                                            boolean deleted = RadioNetworkSavedData.get(ctx.getSource().getServer()).deletePlaylist(freq);
-                                            ctx.getSource().sendSuccess(() -> radio(deleted
-                                                    ? "command.radiotowers.playlist.deleted"
-                                                    : "command.radiotowers.playlist.none", freqText(freq)), false);
-                                            return deleted ? 1 : 0;
-                                        }))))
+                                        .executes(ctx -> playlistDelete(ctx.getSource(), freqArg(ctx), ""))
+                                        .then(Commands.argument("nombre", StringArgumentType.greedyString())
+                                                .executes(ctx -> playlistDelete(ctx.getSource(), freqArg(ctx),
+                                                        StringArgumentType.getString(ctx, "nombre"))))))
+                        .then(Commands.literal("export")
+                                .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                        .executes(ctx -> playlistExport(ctx.getSource(), freqArg(ctx), ""))
+                                        .then(Commands.argument("nombre", StringArgumentType.greedyString())
+                                                .executes(ctx -> playlistExport(ctx.getSource(), freqArg(ctx),
+                                                        StringArgumentType.getString(ctx, "nombre"))))))
+                        .then(Commands.literal("import")
+                                .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                        .then(Commands.argument("archivo", StringArgumentType.string())
+                                                .executes(ctx -> playlistImport(ctx.getSource(), freqArg(ctx),
+                                                        StringArgumentType.getString(ctx, "archivo"), ""))
+                                                .then(Commands.argument("nombre", StringArgumentType.greedyString())
+                                                        .executes(ctx -> playlistImport(ctx.getSource(), freqArg(ctx),
+                                                                StringArgumentType.getString(ctx, "archivo"),
+                                                                StringArgumentType.getString(ctx, "nombre"))))))))
                 .then(Commands.literal("tools")
                         .requires(src -> src.hasPermission(2))
                         .executes(ctx -> {
@@ -408,6 +384,130 @@ public final class RadioCommands {
         String recordedTitle = cleanTitle;
         source.sendSuccess(() -> RadioText.cassette(RadioText.tr("command.radiotowers.record.success", recordedTitle)), false);
         return 1;
+    }
+
+    private static double freqArg(CommandContext<CommandSourceStack> ctx) {
+        return RadioNetworkManager.normalizeFreq(DoubleArgumentType.getDouble(ctx, "frequency"));
+    }
+
+    private static List<RadioNetworkSavedData.PlaylistEntry> currentPlaylistTracks(double freq) {
+        List<RadioNetworkSavedData.PlaylistEntry> tracks = new ArrayList<>();
+        AudioStreamManager.getCurrentRequest(freq).ifPresent(req ->
+                tracks.add(new RadioNetworkSavedData.PlaylistEntry(req.target(), req.label())));
+        for (TrackRequest queued : AudioStreamManager.snapshotQueue(freq)) {
+            tracks.add(new RadioNetworkSavedData.PlaylistEntry(queued.target(), queued.label()));
+        }
+        return tracks;
+    }
+
+    private static int playlistSave(CommandSourceStack source, double freq, String name) {
+        List<RadioNetworkSavedData.PlaylistEntry> tracks = currentPlaylistTracks(freq);
+        RadioNetworkSavedData.get(source.getServer()).savePlaylist(freq, name, tracks);
+        String display = RadioNetworkSavedData.sanitizePlaylistName(name);
+        int count = tracks.size();
+        if (display.isEmpty()) {
+            source.sendSuccess(() -> radio("command.radiotowers.playlist.saved", count, freqText(freq)), false);
+        } else {
+            source.sendSuccess(() -> radio("command.radiotowers.playlist.saved_named", count, display, freqText(freq)), false);
+        }
+        return 1;
+    }
+
+    private static int playlistLoad(CommandSourceStack source, double freq, String name) {
+        List<RadioNetworkSavedData.PlaylistEntry> saved =
+                RadioNetworkSavedData.get(source.getServer()).getPlaylist(freq, name);
+        if (saved.isEmpty()) {
+            source.sendSuccess(() -> radio("command.radiotowers.playlist.none", freqText(freq)), false);
+            return 0;
+        }
+        List<TrackRequest> requests = new ArrayList<>();
+        for (RadioNetworkSavedData.PlaylistEntry entry : saved) {
+            requests.add(new TrackRequest(
+                    !AudioStreamManager.sourceOf(entry.target()).equals("local"),
+                    entry.target(), entry.label()));
+        }
+        int added = AudioStreamManager.enqueueRequests(source.getServer(), freq, requests);
+        source.sendSuccess(() -> radio("command.radiotowers.playlist.loaded", added, freqText(freq)), false);
+        return added;
+    }
+
+    private static int playlistList(CommandSourceStack source) {
+        RadioNetworkSavedData data = RadioNetworkSavedData.get(source.getServer());
+        List<RadioNetworkSavedData.PlaylistInfo> all = data.listPlaylists();
+        if (all.isEmpty()) {
+            source.sendSuccess(() -> radio("command.radiotowers.playlist.empty"), false);
+            return 0;
+        }
+        source.sendSuccess(() -> radio("command.radiotowers.playlist.header"), false);
+        for (RadioNetworkSavedData.PlaylistInfo info : all) {
+            String display = info.name().isEmpty()
+                    ? RadioText.str("command.radiotowers.playlist.default_name")
+                    : info.name();
+            String lineFreq = freqText(info.frequency());
+            int count = info.size();
+            source.sendSuccess(() -> radio("command.radiotowers.playlist.line", lineFreq, display, count), false);
+        }
+        return all.size();
+    }
+
+    private static int playlistDelete(CommandSourceStack source, double freq, String name) {
+        boolean deleted = RadioNetworkSavedData.get(source.getServer()).deletePlaylist(freq, name);
+        source.sendSuccess(() -> radio(deleted
+                ? "command.radiotowers.playlist.deleted"
+                : "command.radiotowers.playlist.none", freqText(freq)), false);
+        return deleted ? 1 : 0;
+    }
+
+    private static int playlistExport(CommandSourceStack source, double freq, String name) {
+        List<RadioNetworkSavedData.PlaylistEntry> saved =
+                RadioNetworkSavedData.get(source.getServer()).getPlaylist(freq, name);
+        if (saved.isEmpty()) {
+            source.sendSuccess(() -> radio("command.radiotowers.playlist.none", freqText(freq)), false);
+            return 0;
+        }
+        String display = RadioNetworkSavedData.sanitizePlaylistName(name);
+        String tag = display.isEmpty() ? "default"
+                : display.replace(' ', '_').replaceAll("[^A-Za-z0-9_-]", "_");
+        String fileName = RadioNetworkSavedData.freqKey(freq) + "_" + tag + ".m3u";
+        Path file = AudioStreamManager.AUDIO_DIR.resolve("playlists").resolve(fileName);
+        try {
+            List<M3uPlaylistIO.Track> tracks = new ArrayList<>();
+            for (RadioNetworkSavedData.PlaylistEntry entry : saved) {
+                tracks.add(new M3uPlaylistIO.Track(entry.target(), entry.label()));
+            }
+            M3uPlaylistIO.write(file, tracks);
+        } catch (IOException e) {
+            source.sendFailure(RadioText.tr("command.radiotowers.tools.failed", String.valueOf(e.getMessage())));
+            return 0;
+        }
+        int count = saved.size();
+        source.sendSuccess(() -> radio("command.radiotowers.playlist.exported", fileName, count), false);
+        return 1;
+    }
+
+    private static int playlistImport(CommandSourceStack source, double freq, String fileArg, String name) {
+        String base = Path.of(fileArg == null ? "" : fileArg.trim()).getFileName().toString();
+        if (!base.toLowerCase(Locale.ROOT).endsWith(".m3u")) base = base + ".m3u";
+        Path file = AudioStreamManager.AUDIO_DIR.resolve("playlists").resolve(base);
+        if (!Files.isRegularFile(file)) {
+            source.sendSuccess(() -> radio("command.radiotowers.playlist.file_none", base), false);
+            return 0;
+        }
+        List<M3uPlaylistIO.Track> tracks;
+        try {
+            tracks = M3uPlaylistIO.read(file, RadioNetworkSavedData.MAX_PLAYLIST_TRACKS);
+        } catch (IOException e) {
+            source.sendFailure(RadioText.tr("command.radiotowers.tools.failed", String.valueOf(e.getMessage())));
+            return 0;
+        }
+        List<RadioNetworkSavedData.PlaylistEntry> entries = new ArrayList<>();
+        for (M3uPlaylistIO.Track track : tracks) {
+            entries.add(new RadioNetworkSavedData.PlaylistEntry(track.target(), track.label()));
+        }
+        RadioNetworkSavedData.get(source.getServer()).savePlaylist(freq, name, entries);
+        int count = entries.size();
+        source.sendSuccess(() -> radio("command.radiotowers.playlist.imported", count, base, freqText(freq)), false);
+        return count;
     }
 
     /** Graba en el casete en mano lo que está sonando en la frecuencia sintonizada. */

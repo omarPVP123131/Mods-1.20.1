@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class RadioNetworkSavedData extends SavedData {
     public static final String DATA_NAME = "radiotowers_network";
-    private static final int FORMAT_VERSION = 2;
+    private static final int FORMAT_VERSION = 3;
 
     /** Entrada de una playlist guardada por frecuencia (destino + título visible). */
     public record PlaylistEntry(String target, String label) {}
@@ -37,6 +37,7 @@ public final class RadioNetworkSavedData extends SavedData {
     private final Map<String, RadioNetworkManager.SpeakerNode> speakers = new ConcurrentHashMap<>();
     private final Map<String, RadioNetworkManager.MicNode> studioMics = new ConcurrentHashMap<>();
     private final Map<String, List<PlaylistEntry>> playlists = new ConcurrentHashMap<>();
+    private final Map<String, String> playlistNames = new ConcurrentHashMap<>();
 
     public RadioNetworkSavedData() {
     }
@@ -102,8 +103,15 @@ public final class RadioNetworkSavedData extends SavedData {
             ListTag list = tag.getList("Playlists", Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entry = list.getCompound(i);
-                String key = entry.getString("Key");
-                if (key == null || key.isBlank()) continue;
+                String rawKey = entry.getString("Key");
+                if (rawKey == null || rawKey.isBlank()) continue;
+                double freq;
+                try {
+                    freq = Double.parseDouble(rawKey.trim());
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+                String display = sanitizePlaylistName(entry.getString("Name"));
                 List<PlaylistEntry> tracks = new ArrayList<>();
                 if (entry.contains("Tracks", Tag.TAG_LIST)) {
                     ListTag trackList = entry.getList("Tracks", Tag.TAG_COMPOUND);
@@ -115,7 +123,11 @@ public final class RadioNetworkSavedData extends SavedData {
                         tracks.add(new PlaylistEntry(target, label == null ? "" : label));
                     }
                 }
-                if (!tracks.isEmpty()) data.playlists.put(key, List.copyOf(tracks));
+                if (!tracks.isEmpty()) {
+                    String mapKey = playlistMapKey(freqKey(freq), display);
+                    data.playlists.put(mapKey, List.copyOf(tracks));
+                    data.playlistNames.put(mapKey, display);
+                }
             }
         }
         return data;
@@ -180,13 +192,29 @@ public final class RadioNetworkSavedData extends SavedData {
         if (studioMics.remove(RadioNetworkManager.key(dim, pos)) != null) setDirty();
     }
 
-    /** Clave de playlist: frecuencia normalizada con un decimal (98.5). */
-    public static String playlistKey(double frequency) {
+    /** Frecuencia normalizada con un decimal (98.5): clave base de las playlists. */
+    public static String freqKey(double frequency) {
         return String.format(java.util.Locale.ROOT, "%.1f", RadioNetworkManager.normalizeFreq(frequency));
     }
 
-    public synchronized void savePlaylist(double frequency, List<PlaylistEntry> tracks) {
-        String key = playlistKey(frequency);
+    /** Nombre visible válido para una playlist: recortado, saneado y máximo 24 caracteres. */
+    public static String sanitizePlaylistName(String raw) {
+        if (raw == null) return "";
+        String cleaned = raw.strip()
+                .replaceAll("[^\\p{L}\\p{N} _-]", "_")
+                .replaceAll("\\s+", " ")
+                .strip();
+        if (cleaned.length() > 24) cleaned = cleaned.substring(0, 24).strip();
+        return cleaned;
+    }
+
+    private static String playlistMapKey(String freqKey, String displayName) {
+        return freqKey + "|" + (displayName == null ? "" : displayName.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    public synchronized void savePlaylist(double frequency, String name, List<PlaylistEntry> tracks) {
+        String display = sanitizePlaylistName(name);
+        String key = playlistMapKey(freqKey(frequency), display);
         List<PlaylistEntry> clean = new ArrayList<>();
         if (tracks != null) {
             for (PlaylistEntry track : tracks) {
@@ -201,42 +229,46 @@ public final class RadioNetworkSavedData extends SavedData {
             return;
         }
         List<PlaylistEntry> previous = playlists.put(key, List.copyOf(clean));
+        playlistNames.put(key, display);
         if (!clean.equals(previous)) setDirty();
     }
 
-    public List<PlaylistEntry> getPlaylist(double frequency) {
-        List<PlaylistEntry> saved = playlists.get(playlistKey(frequency));
+    public List<PlaylistEntry> getPlaylist(double frequency, String name) {
+        String key = playlistMapKey(freqKey(frequency), sanitizePlaylistName(name));
+        List<PlaylistEntry> saved = playlists.get(key);
         return saved == null ? List.of() : saved;
     }
 
-    public synchronized boolean deletePlaylist(double frequency) {
-        return removePlaylistInternal(playlistKey(frequency));
+    public synchronized boolean deletePlaylist(double frequency, String name) {
+        return removePlaylistInternal(playlistMapKey(freqKey(frequency), sanitizePlaylistName(name)));
     }
 
     private boolean removePlaylistInternal(String key) {
-        if (playlists.remove(key) != null) {
-            setDirty();
-            return true;
-        }
-        return false;
+        boolean removed = playlists.remove(key) != null;
+        playlistNames.remove(key);
+        if (removed) setDirty();
+        return removed;
     }
 
-    /** Frecuencias con playlist guardada, ordenadas. */
-    public List<Double> playlistFrequencies() {
-        List<Double> Frequencies = new ArrayList<>();
+    /** Resumen de una playlist guardada (frecuencia, nombre visible y tamaño). */
+    public record PlaylistInfo(double frequency, String name, int size) {}
+
+    /** Todas las playlists guardadas, ordenadas por frecuencia y nombre (la predeterminada primero). */
+    public List<PlaylistInfo> listPlaylists() {
+        List<PlaylistInfo> result = new ArrayList<>();
         for (String key : playlists.keySet()) {
+            int sep = key.indexOf('|');
+            if (sep < 0) continue;
             try {
-                Frequencies.add(Double.parseDouble(key));
+                double freq = Double.parseDouble(key.substring(0, sep));
+                String display = playlistNames.getOrDefault(key, "");
+                result.add(new PlaylistInfo(freq, display, playlists.getOrDefault(key, List.of()).size()));
             } catch (NumberFormatException ignored) {
             }
         }
-        Frequencies.sort(Double::compareTo);
-        return Frequencies;
-    }
-
-    public int playlistSize(double frequency) {
-        List<PlaylistEntry> saved = playlists.get(playlistKey(frequency));
-        return saved == null ? 0 : saved.size();
+        result.sort(java.util.Comparator.comparingDouble(PlaylistInfo::frequency)
+                .thenComparing(info -> info.name().toLowerCase(java.util.Locale.ROOT)));
+        return result;
     }
 
     @Override
@@ -282,8 +314,11 @@ public final class RadioNetworkSavedData extends SavedData {
         playlistKeys.sort(String::compareTo);
         ListTag playlistList = new ListTag();
         for (String key : playlistKeys) {
+            int sep = key.indexOf('|');
+            if (sep < 0) continue;
             CompoundTag entry = new CompoundTag();
-            entry.putString("Key", key);
+            entry.putString("Key", key.substring(0, sep));
+            entry.putString("Name", playlistNames.getOrDefault(key, ""));
             ListTag trackList = new ListTag();
             for (PlaylistEntry track : playlists.getOrDefault(key, List.of())) {
                 CompoundTag trackTag = new CompoundTag();

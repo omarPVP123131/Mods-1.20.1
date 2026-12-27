@@ -312,7 +312,7 @@
   "command.radiotowers.playlist.deleted": "Playlist for %s deleted.",
   "command.radiotowers.playlist.empty": "No saved playlists yet. Use /radio playlist save <frequency>.",
   "command.radiotowers.playlist.header": "Saved station playlists:",
-  "command.radiotowers.playlist.line": "%s — %s track(s)",
+  "command.radiotowers.playlist.line": "%s · %s · %s track(s)",
   "command.radiotowers.tools.checking": "Checking yt-dlp and FFmpeg…",
   "command.radiotowers.tools.failed": "Tool check failed: %s",
   "command.radiotowers.tools.ytdlp": "yt-dlp: %s (%s)",
@@ -335,5 +335,17 @@
   "screen.radiotowers.transmitter.shuffle.off": "Shuffle: off",
   "screen.radiotowers.transmitter.shuffle.tooltip": "Toggle shuffle for the queue",
   "screen.radiotowers.transmitter.search_web": "Search web",
-  "screen.radiotowers.transmitter.search_web.tooltip": "Search YouTube for the typed text and play the first result"
+  "screen.radiotowers.transmitter.search_web.tooltip": "Search YouTube and choose a result",
+  "message.radiotowers.status.next": "Play next: %s",
+  "message.radiotowers.error.search_none": "No results for '%s'.",
+  "message.radiotowers.error.search_failed": "Search failed: %s",
+  "command.radiotowers.playlist.saved_named": "Saved %s track(s) as playlist '%s' for %s.",
+  "command.radiotowers.playlist.default_name": "default",
+  "command.radiotowers.playlist.exported": "Playlist exported to %s (%s tracks).",
+  "command.radiotowers.playlist.imported": "Imported %s tracks from %s onto %s.",
+  "command.radiotowers.playlist.file_none": "No playlist file named %s.",
+  "screen.radiotowers.transmitter.search.results_found": "%s result(s)",
+  "screen.radiotowers.transmitter.search.results": "Results for '%s'",
+  "screen.radiotowers.transmitter.song.next.tooltip": "Play next",
+  "screen.radiotowers.transmitter.search_result.tooltip": "Click to play this result now"
 }

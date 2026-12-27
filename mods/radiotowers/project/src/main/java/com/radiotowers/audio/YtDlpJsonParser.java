@@ -24,8 +24,8 @@ public final class YtDlpJsonParser {
     public record Media(String title, String url, String httpHeadersJson,
                         long durationSeconds, String uploader, String webpageUrl) {}
 
-    /** Entrada de una lista/búsqueda plana: URL de la página y título visible. */
-    public record Entry(String url, String title, long durationSeconds) {}
+    /** Entrada de una lista/búsqueda plana: URL de la página, título, duración y canal/autor. */
+    public record Entry(String url, String title, long durationSeconds, String uploader) {}
 
     private YtDlpJsonParser() {}
 
@@ -82,7 +82,8 @@ public final class YtDlpJsonParser {
             if (url.isBlank() || !looksHttp(url)) continue;
             String title = optString(entry, "title", "");
             if (title.isBlank()) title = "Track " + (result.size() + 1);
-            result.add(new Entry(url.trim(), truncate(title), optLong(entry, "duration")));
+            String uploader = optString(entry, "uploader", optString(entry, "channel", ""));
+            result.add(new Entry(url.trim(), truncate(title), optLong(entry, "duration"), truncate(uploader, 64)));
         }
         return List.copyOf(result);
     }

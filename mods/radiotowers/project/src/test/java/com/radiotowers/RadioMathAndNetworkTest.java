@@ -208,24 +208,34 @@ class RadioMathAndNetworkTest {
     @Test
     void savedDataPlaylistsRoundTripPerFrequency() {
         RadioNetworkSavedData data = new RadioNetworkSavedData();
-        data.savePlaylist(98.5, List.of(
+        data.savePlaylist(98.5, "", List.of(
                 new RadioNetworkSavedData.PlaylistEntry("cancion.mp3", "MP3: cancion.mp3"),
                 new RadioNetworkSavedData.PlaylistEntry("https://youtu.be/abc123", "YT: Song")));
-        data.savePlaylist(101.0, List.of(
+        data.savePlaylist(98.5, "Rock", List.of(
                 new RadioNetworkSavedData.PlaylistEntry("rock/tema.flac", "FLAC: tema.flac")));
+        data.savePlaylist(101.0, "night", List.of(
+                new RadioNetworkSavedData.PlaylistEntry("noche.mp3", "MP3: noche.mp3")));
 
         CompoundTag saved = data.save(new CompoundTag(), null);
         RadioNetworkSavedData loaded = RadioNetworkSavedData.load(saved, null);
 
-        assertEquals(List.of(98.5, 101.0), loaded.playlistFrequencies());
-        assertEquals(2, loaded.playlistSize(98.5));
-        assertEquals("cancion.mp3", loaded.getPlaylist(98.5).getFirst().target());
-        assertEquals("rock/tema.flac", loaded.getPlaylist(101.0).getFirst().target());
-        assertTrue(loaded.getPlaylist(99.9).isEmpty());
+        List<RadioNetworkSavedData.PlaylistInfo> all = loaded.listPlaylists();
+        assertEquals(3, all.size());
+        assertEquals(98.5, all.get(0).frequency(), 1e-9);
+        assertEquals("", all.get(0).name());
+        assertEquals(2, all.get(0).size());
+        assertEquals("Rock", all.get(1).name());
+        assertEquals(101.0, all.get(2).frequency(), 1e-9);
+        assertEquals("night", all.get(2).name());
 
-        assertTrue(loaded.deletePlaylist(98.5));
-        assertFalse(loaded.deletePlaylist(98.5));
-        assertEquals(List.of(101.0), loaded.playlistFrequencies());
+        assertEquals("cancion.mp3", loaded.getPlaylist(98.5, "").getFirst().target());
+        // El nombre busca sin importar mayúsculas.
+        assertEquals("rock/tema.flac", loaded.getPlaylist(98.5, "rock").getFirst().target());
+        assertTrue(loaded.getPlaylist(99.9, "").isEmpty());
+
+        assertTrue(loaded.deletePlaylist(98.5, "ROCK"));
+        assertFalse(loaded.deletePlaylist(98.5, "rock"));
+        assertEquals(2, loaded.listPlaylists().size());
     }
 
     @Test

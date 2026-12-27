@@ -176,6 +176,27 @@ public final class AudioStreamManager {
         return added;
     }
 
+    /** Pone el destino al frente de la cola (o lo reproduce ya si no suena nada). */
+    public static synchronized Component enqueueNext(MinecraftServer server, double frequency, String target) {
+        double freq = RadioNetworkManager.normalizeFreq(frequency);
+        AudioTargetValidator.Validation validation = AudioTargetValidator.validate(
+                target, AUDIO_DIR, youtubeEnabled(), genericLinksEnabled());
+        if (!validation.valid()) return validation.errorComponent().withStyle(net.minecraft.ChatFormatting.RED);
+        if (!RadioVoicechatPlugin.isAvailable()) return error("message.radiotowers.error.voicechat_required");
+
+        TrackRequest request = makeRequest(validation.youtube(), target.trim());
+        boolean wasIdle = ENGINE.getCurrentTrack(freq).isEmpty();
+        ENGINE.enqueueNext(freq, request, server);
+        LAST_ERROR.remove(freq);
+        if (validation.youtube() && !wasIdle) {
+            resolveQueuedYouTubeAsync(server, freq, request);
+        }
+        return RadioText.tr(wasIdle
+                ? "message.radiotowers.status.playing"
+                : "message.radiotowers.status.next",
+                request.label(), formatFrequency(freq));
+    }
+
     private static String truncateError(String message) {
         if (message == null) return "";
         String clean = message.replace('\n', ' ').replace('\r', ' ').strip();
@@ -898,14 +919,11 @@ public final class AudioStreamManager {
         return result.toString();
     }
 
-    private static List<YtDlpJsonParser.Entry> resolveRemoteEntries(
-            String target, ActiveStream stream, String ytDlpExecutable
+    private static List<YtDlpJsonParser.Entry> runFlatPlaylist(
+            String target, ActiveStream stream, String ytDlpExecutable, int limit
     ) throws IOException, InterruptedException {
-        Optional<List<YtDlpJsonParser.Entry>> cached = MEDIA_CACHE.entries(target);
-        if (cached.isPresent()) return cached.get();
-
         List<String> command = new ArrayList<>(List.of(ytDlpExecutable, "--flat-playlist", "--no-warnings",
-                "-J", "--playlist-end", String.valueOf(YouTubePlaylistResolver.MAX_TRACKS), "--retries", "3"));
+                "-J", "--playlist-end", String.valueOf(Math.max(1, limit)), "--retries", "3"));
         applyYtDlpOptions(command);
         command.add(target);
         Process process;
@@ -925,23 +943,47 @@ public final class AudioStreamManager {
             throw new IOException("yt-dlp tardó demasiado al leer el enlace.");
         }
         if (stream != null) stream.secondaryProcess = null;
-        List<YtDlpJsonParser.Entry> entries;
         try {
             String outputText = output.join();
             String errorText = errors.join();
             if (process.exitValue() != 0) {
                 throw new IOException("yt-dlp no pudo leer el enlace." + processDiagnostic(errorText));
             }
-            entries = YtDlpJsonParser.parsePlaylist(outputText, YouTubePlaylistResolver.MAX_TRACKS);
+            return YtDlpJsonParser.parsePlaylist(outputText, Math.max(1, limit));
         } catch (java.util.concurrent.CompletionException e) {
             if (e.getCause() instanceof IOException ioException) throw ioException;
             throw new IOException("No se pudo leer la respuesta de yt-dlp.", e);
         }
+    }
+
+    private static List<YtDlpJsonParser.Entry> resolveRemoteEntries(
+            String target, ActiveStream stream, String ytDlpExecutable
+    ) throws IOException, InterruptedException {
+        Optional<List<YtDlpJsonParser.Entry>> cached = MEDIA_CACHE.entries(target);
+        if (cached.isPresent()) return cached.get();
+
+        List<YtDlpJsonParser.Entry> entries = runFlatPlaylist(
+                target, stream, ytDlpExecutable, YouTubePlaylistResolver.MAX_TRACKS);
         if (AudioTargetValidator.isSearchTarget(target)) {
             // La búsqueda web se queda con el primer resultado.
             entries = entries.isEmpty() ? List.of() : List.of(entries.getFirst());
         }
         if (!entries.isEmpty()) MEDIA_CACHE.putEntries(target, entries);
+        return entries;
+    }
+
+    /** Resultados de una búsqueda web sin reproducir nada: título, canal, duración y URL. */
+    public static List<YtDlpJsonParser.Entry> resolveSearchResults(String query)
+            throws IOException, InterruptedException {
+        String clean = query == null ? "" : query.trim();
+        if (clean.isEmpty()) return List.of();
+        String cacheKey = "search\u0001" + clean;
+        Optional<List<YtDlpJsonParser.Entry>> cached = MEDIA_CACHE.entries(cacheKey);
+        if (cached.isPresent()) return cached.get();
+        YoutubeTools.Executables tools = YoutubeTools.ensureAvailable();
+        List<YtDlpJsonParser.Entry> entries = runFlatPlaylist(
+                AudioTargetValidator.SEARCH_PREFIX + clean, null, tools.ytDlp(), 8);
+        if (!entries.isEmpty()) MEDIA_CACHE.putEntries(cacheKey, entries);
         return entries;
     }
 

@@ -22,6 +22,11 @@
       "type": "patchouli:text",
       "title": "Comandos y casetes",
       "text": "/radio list, play, stream, queue, nowplaying, skip, clearqueue y stop controlan el audio por comando. Sostén un casete y usa /radio record <archivo/URL> [título], luego haz clic derecho con él en una torre para encolarlo."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Buscar, lo que sigue y las playlists",
+      "text": "El botón » en cualquier rola o resultado la manda a sonar a continuación, en cuanto termine la actual. En la pestaña Enlace, Buscar en web ya muestra la lista de resultados (título, canal y duración): clic para reproducir, » para que siga luego luego o + para mandarla a la cola. Las playlists de la estación ahora pueden tener nombre: /radio playlist save <frecuencia> [nombre], y load/delete usan el mismo nombre opcional. Además se comparten como archivo: export guarda un .m3u en config/radiotowers/audio/playlists/ e import <frecuencia> <archivo> [nombre] lo regresa a una estación."
     }
   ]
 }
