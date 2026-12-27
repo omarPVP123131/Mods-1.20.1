@@ -18,6 +18,16 @@ import os
 import sys
 
 
+def err(msg: str) -> None:
+    """Emite una anotación ::error:: visible en la página de la corrida."""
+    esc = msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    esc = esc[:500]
+    print(f"::error::{esc}")
+
+
+def clip(lines, n):
+    return [l.strip()[:300] for l in lines[:n] if l.strip()]
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--log", required=True)
@@ -25,6 +35,7 @@ def main() -> int:
 
     if not os.path.exists(args.log):
         print(f"FAIL: no existe el log {args.log}")
+        err(f"FAIL: no existe el log del servidor ({args.log}); el arranque nunca ocurrió")
         return 1
     text = open(args.log, encoding="utf-8", errors="replace").read()
     lines = text.splitlines()
@@ -46,6 +57,8 @@ def main() -> int:
         summary.append("```")
         summary.extend((resolution_hits + split_hits)[:10])
         summary.append("```")
+        for l in clip(resolution_hits + split_hits, 5):
+            err(f"ResolutionException/split package: {l}")
         code = 1
     elif found_marker:
         verdict = f"PASS — el arranque superó la carga de mods (marcador: {found_marker})"
@@ -64,6 +77,11 @@ def main() -> int:
         summary.append("```")
         summary.extend(lines[-60:])
         summary.append("```")
+        interesting = [l for l in lines if ("ERROR" in l or "Exception" in l or "FATAL" in l)]
+        for l in clip(interesting[-5:], 5):
+            err(f"Log: {l}")
+        for l in clip(lines[-8:], 8):
+            err(f"Tail: {l}")
         code = 1
 
     print(verdict)

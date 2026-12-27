@@ -115,13 +115,16 @@ jobs:
           name: ars-nouveau-parcheado
           path: build/ars-artifact
 
+      - name: Crear carpeta del servidor de prueba
+        run: mkdir -p server-test/mods
+
       - name: Instalar servidor NeoForge 21.1.247
         working-directory: server-test
         run: |
           set -euo pipefail
           curl -sfL -o neoforge-installer.jar \
             https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.247/neoforge-21.1.247-installer.jar
-          java -jar neoforge-installer.jar --install-server .
+          java -jar neoforge-installer.jar --install-server
           echo "eula=true" > eula.txt
           printf -- "-Xms512M\n-Xmx3G\n" > user_jvm_args.txt
           mkdir -p mods
