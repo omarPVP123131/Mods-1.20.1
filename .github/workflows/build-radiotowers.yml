@@ -63,6 +63,7 @@ jobs:
               tail -n 60 gradle-build.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            grep -E "error:|FAILED|What went wrong|AssertionFailedError|expected:" gradle-build.log | head -20 | while IFS= read -r line; do echo "::error::$line"; done || true
             echo "::error::Gradle build fallo con exit $code (detalle en el resumen de la corrida)"
           fi
           exit "$code"

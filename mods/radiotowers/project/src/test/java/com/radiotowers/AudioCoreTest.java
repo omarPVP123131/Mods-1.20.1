@@ -68,7 +68,7 @@ class AudioCoreTest {
         AudioTargetValidator.Validation invalidYoutube =
                 AudioTargetValidator.validate("https://example.com/song", tempDir, true);
         assertFalse(invalidYoutube.valid());
-        assertEquals("message.radiotowers.error.url.invalid_youtube", invalidYoutube.error());
+        assertEquals("message.radiotowers.error.url.stream_disabled", invalidYoutube.error()); // 5.2.0: sin streams, un enlace no-YouTube es stream_disabled (antes invalid_youtube)
     }
 
     @Test
