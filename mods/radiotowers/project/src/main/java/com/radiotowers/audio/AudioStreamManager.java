@@ -358,6 +358,14 @@ public final class AudioStreamManager {
                     YtDlpJsonParser.Entry only = entries.getFirst();
                     TrackRequest named = new TrackRequest(true, only.url(), remoteLabel(only.url(), only.title()));
                     ENGINE.replaceQueuedTrack(frequency, r -> r == placeholder, List.of(named), server);
+                } else {
+                    // Vídeo único: la lista plana no trae entries; el título sale del medio resuelto.
+                    YoutubeMedia media = resolveYoutubeMedia(placeholder.target(), null, tools.ytDlp());
+                    if (!media.title().isEmpty()) {
+                        TrackRequest named = new TrackRequest(true, placeholder.target(),
+                                remoteLabel(placeholder.target(), media.title()));
+                        ENGINE.replaceQueuedTrack(frequency, r -> r == placeholder, List.of(named), server);
+                    }
                 }
             } catch (Exception ignored) {
                 // Si falla el pre-resuelto, runTrack lo volverá a intentar al reproducirse.
