@@ -402,9 +402,18 @@ public final class ModNetworking {
                 case ENQUEUE_ALL_LOCAL -> {
                     RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
                     if (tx == null) return;
-                    String filter = payload.text() == null ? "" : payload.text().trim().toLowerCase(Locale.ROOT);
+                    String rawFilter = payload.text() == null ? "" : payload.text();
+                    int folderSep = rawFilter.indexOf('\u0001');
+                    String folderFilter = folderSep >= 0 ? rawFilter.substring(0, folderSep) : null;
+                    String filter = (folderSep >= 0 ? rawFilter.substring(folderSep + 1) : rawFilter)
+                            .trim().toLowerCase(Locale.ROOT);
                     List<String> files = AudioStreamManager.listLocalAudioFiles().stream()
-                            .filter(f -> filter.isEmpty() || f.toLowerCase(Locale.ROOT).contains(filter))
+                            .filter(f -> {
+                                int slash = f.lastIndexOf('/');
+                                String parent = slash > 0 ? f.substring(0, slash) : "";
+                                return (folderFilter == null || parent.equalsIgnoreCase(folderFilter))
+                                        && (filter.isEmpty() || f.toLowerCase(Locale.ROOT).contains(filter));
+                            })
                             .toList();
                     sendMediaFeedback(player, AudioStreamManager.enqueueAllLocal(player.getServer(), tx.getFrequency(), files));
                     pushState(player);

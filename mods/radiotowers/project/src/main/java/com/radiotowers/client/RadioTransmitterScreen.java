@@ -30,9 +30,9 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private static final String KEY = "screen.radiotowers.transmitter.";
     private enum Tab { SONGS, QUEUE, LINK, RECENTS }
 
-    private static final int LIST_ROWS = 4;
+    private static final int LIST_ROWS = 5;
     private static final int SEARCH_ROWS = 4;
-    private static final int ROW_STEP = 18;
+    private static final int ROW_STEP = 15;
 
     private final BlockPos pos;
     private double frequency;
@@ -67,6 +67,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private List<String> localFiles;
     private List<String> filteredFiles = List.of();
     private String songQuery = "";
+    private String selectedFolder;
     private String mediaValue = "";
     private Tab activeTab = Tab.SONGS;
     private int songsOffset;
@@ -93,6 +94,9 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private RadioButton tabRecentButton;
 
     private RadioButton enqueueAllButton;
+    private RadioButton folderButton;
+    private RadioButton scrollUpButton;
+    private RadioButton scrollDownButton;
     private RadioButton refreshButton;
     private RadioButton clearQueueButton;
     private RadioButton approveRequestButton;
@@ -215,7 +219,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
                 b -> switchTab(Tab.RECENTS)));
 
         // Pestaña Canciones (biblioteca local completa)
-        songSearchInput = addRenderableWidget(new EditBox(font, left + 14, top + 176, 214, 16, RadioText.tr(KEY + "search.title")));
+        songSearchInput = addRenderableWidget(new EditBox(font, left + 14, top + 176, 150, 16, RadioText.tr(KEY + "search.title")));
         songSearchInput.setMaxLength(64);
         songSearchInput.setValue(songQuery);
         songSearchInput.setHint(RadioText.tr(KEY + "search.hint"));
@@ -226,8 +230,12 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         });
         songWidgets.add(songSearchInput);
 
+        folderButton = addRenderableWidget(new RadioButton(left + 168, top + 176, 60, 16, "", RadioButton.Style.NORMAL,
+                b -> cycleFolder()).tip(RadioText.tr(KEY + "folder.tooltip", folderLabel())));
+        songWidgets.add(folderButton);
+
         enqueueAllButton = addRenderableWidget(new RadioButton(left + 232, top + 176, 62, 16, RadioText.tr(KEY + "enqueue_all"), RadioButton.Style.CYAN,
-                b -> send(RadioActionPayload.Action.ENQUEUE_ALL_LOCAL, songQuery))
+                b -> send(RadioActionPayload.Action.ENQUEUE_ALL_LOCAL, enqueueAllFilter()))
                 .tip(RadioText.tr(KEY + "enqueue_all.tooltip")));
         songWidgets.add(enqueueAllButton);
 
@@ -237,12 +245,12 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         songWidgets.add(refreshButton);
 
         for (int i = 0; i < LIST_ROWS; i++) {
-            int rowY = top + 198 + i * ROW_STEP;
+            int rowY = top + 200 + i * ROW_STEP;
             final int slot = i;
-            songPlayButtons[i] = addRenderableWidget(new SongPlayButton(slot, left + 14, rowY, 296, 16));
-            songNextButtons[i] = addRenderableWidget(new RadioButton(left + 313, rowY, 16, 16, "»", RadioButton.Style.NORMAL,
+            songPlayButtons[i] = addRenderableWidget(new SongPlayButton(slot, left + 14, rowY, 270, 14));
+            songNextButtons[i] = addRenderableWidget(new RadioButton(left + 288, rowY, 16, 14, "»", RadioButton.Style.NORMAL,
                     b -> enqueueNextSongSlot(slot)).tip(RadioText.tr(KEY + "song.next.tooltip")));
-            songAddButtons[i] = addRenderableWidget(new RadioButton(left + 331, rowY, 20, 16, "+", RadioButton.Style.CYAN,
+            songAddButtons[i] = addRenderableWidget(new RadioButton(left + 307, rowY, 18, 14, "+", RadioButton.Style.CYAN,
                     b -> enqueueSongSlot(slot)).tip(RadioText.tr(KEY + "add.tooltip")));
             songWidgets.add(songPlayButtons[i]);
             songWidgets.add(songNextButtons[i]);
@@ -263,14 +271,14 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         queueWidgets.add(clearQueueButton);
 
         for (int i = 0; i < LIST_ROWS; i++) {
-            int rowY = top + 198 + i * ROW_STEP;
+            int rowY = top + 200 + i * ROW_STEP;
             final int slot = i;
-            queuePlayButtons[i] = addRenderableWidget(new QueuePlayButton(slot, left + 14, rowY, 272, 16));
-            queueUpButtons[i] = addRenderableWidget(new RadioButton(left + 289, rowY, 19, 16, "^", RadioButton.Style.NORMAL,
+            queuePlayButtons[i] = addRenderableWidget(new QueuePlayButton(slot, left + 14, rowY, 240, 14));
+            queueUpButtons[i] = addRenderableWidget(new RadioButton(left + 258, rowY, 18, 14, "^", RadioButton.Style.NORMAL,
                     b -> sendIndex(RadioActionPayload.Action.MOVE_QUEUE_UP, queueOffset + slot)).tip(RadioText.tr(KEY + "move_up.tooltip")));
-            queueDownButtons[i] = addRenderableWidget(new RadioButton(left + 310, rowY, 19, 16, "v", RadioButton.Style.NORMAL,
+            queueDownButtons[i] = addRenderableWidget(new RadioButton(left + 279, rowY, 18, 14, "v", RadioButton.Style.NORMAL,
                     b -> sendIndex(RadioActionPayload.Action.MOVE_QUEUE_DOWN, queueOffset + slot)).tip(RadioText.tr(KEY + "move_down.tooltip")));
-            queueRemoveButtons[i] = addRenderableWidget(new RadioButton(left + 331, rowY, 20, 16, "x", RadioButton.Style.DANGER,
+            queueRemoveButtons[i] = addRenderableWidget(new RadioButton(left + 300, rowY, 18, 14, "x", RadioButton.Style.DANGER,
                     b -> sendIndex(RadioActionPayload.Action.REMOVE_QUEUE_INDEX, queueOffset + slot)).tip(RadioText.tr(KEY + "remove.tooltip")));
             queueWidgets.add(queuePlayButtons[i]);
             queueWidgets.add(queueUpButtons[i]);
@@ -314,17 +322,22 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         }
 
         for (int i = 0; i < LIST_ROWS; i++) {
-            int rowY = top + 198 + i * ROW_STEP;
+            int rowY = top + 200 + i * ROW_STEP;
             final int slot = i;
-            recentPlayButtons[i] = addRenderableWidget(new RecentPlayButton(slot, left + 14, rowY, 296, 16));
-            recentNextButtons[i] = addRenderableWidget(new RadioButton(left + 313, rowY, 16, 16, "»", RadioButton.Style.NORMAL,
+            recentPlayButtons[i] = addRenderableWidget(new RecentPlayButton(slot, left + 14, rowY, 270, 14));
+            recentNextButtons[i] = addRenderableWidget(new RadioButton(left + 288, rowY, 16, 14, "»", RadioButton.Style.NORMAL,
                     b -> nextRecentSlot(slot)).tip(RadioText.tr(KEY + "song.next.tooltip")));
-            recentAddButtons[i] = addRenderableWidget(new RadioButton(left + 331, rowY, 20, 16, "+", RadioButton.Style.CYAN,
+            recentAddButtons[i] = addRenderableWidget(new RadioButton(left + 307, rowY, 18, 14, "+", RadioButton.Style.CYAN,
                     b -> enqueueRecentSlot(slot)).tip(RadioText.tr(KEY + "add.tooltip")));
             recentWidgets.add(recentPlayButtons[i]);
             recentWidgets.add(recentNextButtons[i]);
             recentWidgets.add(recentAddButtons[i]);
         }
+
+        scrollUpButton = addRenderableWidget(new RadioButton(left + 330, top + 200, 16, 14, "↑", RadioButton.Style.NORMAL,
+                b -> scrollActive(-1)).tip(RadioText.tr(KEY + "scroll_up")));
+        scrollDownButton = addRenderableWidget(new RadioButton(left + 330, top + 260, 16, 14, "↓", RadioButton.Style.NORMAL,
+                b -> scrollActive(1)).tip(RadioText.tr(KEY + "scroll_down")));
 
         addRenderableWidget(new RadioButton(left + 306, top + 278, 56, 16, RadioText.tr(KEY + "done"), RadioButton.Style.NORMAL, b -> {
             sendTransmitterUpdate();
@@ -350,6 +363,9 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         for (AbstractWidget w : queueWidgets) w.visible = tab == Tab.QUEUE;
         for (AbstractWidget w : linkWidgets) w.visible = tab == Tab.LINK;
         for (AbstractWidget w : recentWidgets) w.visible = tab == Tab.RECENTS;
+        scrollUpButton.visible = tab != Tab.LINK;
+        scrollDownButton.visible = tab != Tab.LINK;
+        refreshScrollButtons();
 
         if (tab == Tab.SONGS) refreshSongRows();
         else if (tab == Tab.QUEUE) refreshQueueRows();
@@ -475,14 +491,24 @@ public class RadioTransmitterScreen extends RadioScreenBase {
 
     private void refreshSongRows() {
         String needle = songQuery.trim().toLowerCase(Locale.ROOT);
+        if (selectedFolder != null && !songFolders().contains(selectedFolder)) {
+            selectedFolder = null;
+        }
         filteredFiles = localFiles.stream()
                 .filter(name -> needle.isEmpty() || name.toLowerCase(Locale.ROOT).contains(needle))
+                .filter(name -> selectedFolder == null
+                        || parentOfLocal(name).equalsIgnoreCase(selectedFolder))
                 .toList();
         int maxOffset = Math.max(0, filteredFiles.size() - LIST_ROWS);
         songsOffset = Math.max(0, Math.min(songsOffset, maxOffset));
 
         if (enqueueAllButton != null) {
             enqueueAllButton.active = !filteredFiles.isEmpty();
+        }
+        if (folderButton != null) {
+            String label = folderLabel();
+            folderButton.setMessage(Component.literal(label));
+            folderButton.tip(RadioText.tr(KEY + "folder.tooltip", label));
         }
         for (int i = 0; i < LIST_ROWS; i++) {
             int idx = songsOffset + i;
@@ -491,6 +517,77 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             if (songNextButtons[i] != null) songNextButtons[i].visible = vis;
             if (songAddButtons[i] != null) songAddButtons[i].visible = vis;
         }
+        refreshScrollButtons();
+    }
+
+    private static String parentOfLocal(String name) {
+        int slash = name.lastIndexOf('/');
+        return slash > 0 ? name.substring(0, slash) : "";
+    }
+
+    private List<String> songFolders() {
+        return localFiles.stream()
+                .map(RadioTransmitterScreen::parentOfLocal)
+                .distinct()
+                .sorted((a, b) -> a.isEmpty() ? -1 : b.isEmpty() ? 1 : a.compareToIgnoreCase(b))
+                .toList();
+    }
+
+    private String folderLabel() {
+        if (selectedFolder == null) return RadioText.str(KEY + "folder.all");
+        return selectedFolder.isEmpty() ? RadioText.str(KEY + "folder.root") : selectedFolder;
+    }
+
+    private String enqueueAllFilter() {
+        return selectedFolder == null ? songQuery : selectedFolder + "\u0001" + songQuery;
+    }
+
+    private void cycleFolder() {
+        List<String> folders = songFolders();
+        if (folders.isEmpty()) {
+            selectedFolder = null;
+            songsOffset = 0;
+            refreshSongRows();
+            return;
+        }
+        int idx = selectedFolder == null ? -1 : folders.indexOf(selectedFolder);
+        idx++;
+        selectedFolder = idx >= folders.size() ? null : folders.get(idx);
+        songsOffset = 0;
+        refreshSongRows();
+        showFeedback(RadioText.tr(KEY + "folder.now", folderLabel()), false);
+    }
+
+    private void scrollActive(int delta) {
+        if (activeTab == Tab.SONGS) {
+            songsOffset += delta;
+            refreshSongRows();
+        } else if (activeTab == Tab.QUEUE) {
+            queueOffset += delta;
+            refreshQueueRows();
+        } else if (activeTab == Tab.RECENTS) {
+            recentOffset += delta;
+            refreshRecentRows();
+        } else if (activeTab == Tab.LINK) {
+            searchOffset += delta;
+            refreshSearchRows();
+        }
+    }
+
+    private void refreshScrollButtons() {
+        if (scrollUpButton == null || scrollDownButton == null) return;
+        int offset;
+        int total;
+        switch (activeTab) {
+            case QUEUE -> { offset = queueOffset; total = queue.size(); }
+            case RECENTS -> { offset = recentOffset; total = recents.size(); }
+            case LINK -> { offset = searchOffset; total = searchResults.size(); }
+            default -> { offset = songsOffset; total = filteredFiles.size(); }
+        }
+        int visible = activeTab == Tab.LINK ? SEARCH_ROWS : LIST_ROWS;
+        int maxOffset = Math.max(0, total - visible);
+        scrollUpButton.active = offset > 0;
+        scrollDownButton.active = offset < maxOffset;
     }
 
     private void refreshQueueRows() {
@@ -516,6 +613,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             }
             if (queueRemoveButtons[i] != null) queueRemoveButtons[i].visible = vis;
         }
+        refreshScrollButtons();
     }
 
     private void refreshRecentRows() {
@@ -527,6 +625,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             if (recentNextButtons[i] != null) recentNextButtons[i].visible = vis;
             if (recentAddButtons[i] != null) recentAddButtons[i].visible = vis;
         }
+        refreshScrollButtons();
     }
 
     private void playRecentSlot(int slot) {
@@ -809,35 +908,35 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             if (filteredFiles.isEmpty()) {
                 RadioUi.textCentered(g, font,
                         RadioText.str(localFiles.isEmpty() ? KEY + "empty.no_songs" : KEY + "empty.no_matches"),
-                        left + 186, top + 220, RadioUi.TEXT);
+                        left + 186, top + 226, RadioUi.TEXT);
                 RadioUi.textCentered(g, font,
                         RadioText.str(localFiles.isEmpty() ? KEY + "empty.no_songs_hint" : KEY + "empty.try_search"),
-                        left + 186, top + 236, RadioUi.MUTED);
+                        left + 186, top + 242, RadioUi.MUTED);
             }
-            RadioUi.scrollbar(g, left + 356, top + 198, LIST_ROWS * ROW_STEP - 2, songsOffset, LIST_ROWS, filteredFiles.size());
+            RadioUi.scrollbar(g, left + 352, top + 216, 42, songsOffset, LIST_ROWS, filteredFiles.size());
         } else if (activeTab == Tab.QUEUE) {
             String summary = queue.isEmpty()
                     ? RadioText.str(KEY + "queue.empty")
                     : RadioText.str(KEY + "queue.summary", queue.size());
-            RadioUi.text(g, font, RadioUi.trim(font, summary, 158), left + 15, top + 182, RadioUi.MUTED);
+            RadioUi.text(g, font, RadioUi.trim(font, summary, 158), left + 15, top + 180, RadioUi.MUTED);
             if (!requests.isEmpty()) {
                 String reqText = requests.size() > 1
                         ? RadioText.str(KEY + "queue.request", requests.get(0)) + " (+" + (requests.size() - 1) + ")"
                         : RadioText.str(KEY + "queue.request", requests.get(0));
-                RadioUi.text(g, font, RadioUi.trim(font, reqText, 158), left + 15, top + 192, RadioUi.ACCENT);
+                RadioUi.text(g, font, RadioUi.trim(font, reqText, 158), left + 15, top + 190, RadioUi.ACCENT);
             }
             if (queue.isEmpty()) {
-                RadioUi.textCentered(g, font, RadioText.str(KEY + "queue.empty_title"), left + 186, top + 220, RadioUi.TEXT);
+                RadioUi.textCentered(g, font, RadioText.str(KEY + "queue.empty_title"), left + 186, top + 226, RadioUi.TEXT);
                 RadioUi.textCentered(g, font, RadioText.str(KEY + "queue.empty_hint"),
-                        left + 186, top + 236, RadioUi.MUTED);
+                        left + 186, top + 242, RadioUi.MUTED);
             }
-            RadioUi.scrollbar(g, left + 356, top + 198, LIST_ROWS * ROW_STEP - 2, queueOffset, LIST_ROWS, queue.size());
+            RadioUi.scrollbar(g, left + 352, top + 216, 42, queueOffset, LIST_ROWS, queue.size());
         } else if (activeTab == Tab.RECENTS) {
             if (recents.isEmpty()) {
-                RadioUi.textCentered(g, font, RadioText.str(KEY + "recent.empty_title"), left + 186, top + 220, RadioUi.TEXT);
-                RadioUi.textCentered(g, font, RadioText.str(KEY + "recent.empty_hint"), left + 186, top + 236, RadioUi.MUTED);
+                RadioUi.textCentered(g, font, RadioText.str(KEY + "recent.empty_title"), left + 186, top + 226, RadioUi.TEXT);
+                RadioUi.textCentered(g, font, RadioText.str(KEY + "recent.empty_hint"), left + 186, top + 242, RadioUi.MUTED);
             }
-            RadioUi.scrollbar(g, left + 356, top + 198, LIST_ROWS * ROW_STEP - 2, recentOffset, LIST_ROWS, recents.size());
+            RadioUi.scrollbar(g, left + 352, top + 216, 42, recentOffset, LIST_ROWS, recents.size());
         } else {
             if (searchResults.isEmpty()) {
                 RadioUi.card(g, left + 16, top + 222, 340, 18, RadioUi.LINE);

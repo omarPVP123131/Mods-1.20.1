@@ -409,5 +409,11 @@
   "message.radiotowers.meter.recorder.title": "Grabadora de casetes",
   "message.radiotowers.meter.recording": "Grabando: %s (%s)",
   "message.radiotowers.meter.recorder_idle": "Grabadora en espera",
-  "message.radiotowers.meter.no_tower": "La antena no llega a ningún transmisor."
+  "message.radiotowers.meter.no_tower": "La antena no llega a ningún transmisor.",
+  "screen.radiotowers.transmitter.scroll_up": "Subir lista",
+  "screen.radiotowers.transmitter.scroll_down": "Bajar lista",
+  "screen.radiotowers.transmitter.folder.all": "Todas las carpetas",
+  "screen.radiotowers.transmitter.folder.root": "Raíz",
+  "screen.radiotowers.transmitter.folder.tooltip": "Filtro de carpeta: %s (clic para cambiar)",
+  "screen.radiotowers.transmitter.folder.now": "Carpeta: %s"
 }

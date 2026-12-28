@@ -409,5 +409,11 @@
   "message.radiotowers.meter.recorder.title": "Cassette recorder",
   "message.radiotowers.meter.recording": "Recording: %s (%s)",
   "message.radiotowers.meter.recorder_idle": "Recorder idle",
-  "message.radiotowers.meter.no_tower": "This antenna doesn't reach any transmitter."
+  "message.radiotowers.meter.no_tower": "This antenna doesn't reach any transmitter.",
+  "screen.radiotowers.transmitter.scroll_up": "Scroll up",
+  "screen.radiotowers.transmitter.scroll_down": "Scroll down",
+  "screen.radiotowers.transmitter.folder.all": "All folders",
+  "screen.radiotowers.transmitter.folder.root": "Root",
+  "screen.radiotowers.transmitter.folder.tooltip": "Folder filter: %s (click to change)",
+  "screen.radiotowers.transmitter.folder.now": "Folder: %s"
 }
