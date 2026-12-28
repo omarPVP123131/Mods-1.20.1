@@ -16,73 +16,73 @@ Loaded 111 artifacts from /home/runner/work/Mods-1.20.1/Mods-1.20.1/mods/radioto
 [1m*** Started working on [4mdownloadJson[0m[0m
   ↓ https://launchermeta.mojang.com/mc/game/version_manifest_v2.json
   ↓ https://piston-meta.mojang.com/v1/packages/467f556e32880aa59b8eb2d209e83d96202cf94a/1.21.1.json
- [1m[92m✓[0m Completed [4mdownloadJson[0m in 0.47s
+ [1m[92m✓[0m Completed [4mdownloadJson[0m in 0.34s
 [1m*** Started working on [4mdownloadServer[0m[0m
 [1m*** Started working on [4mdownloadClientMappings[0m[0m
 [1m*** Started working on [4mlistLibraries[0m[0m
 [1m*** Started working on [4mdownloadClient[0m[0m
-  ↓ https://piston-data.mojang.com/v1/objects/59353fb40c36d304f2035d51e7d6e6baa98dc05c/server.jar
   ↓ https://piston-data.mojang.com/v1/objects/30c73b1c5da787909b2f73340419fdf13b9def88/client.jar
+  ↓ https://piston-data.mojang.com/v1/objects/59353fb40c36d304f2035d51e7d6e6baa98dc05c/server.jar
   ↓ https://piston-data.mojang.com/v1/objects/2244b6f072256667bcd9a73df124d6c58de77992/client.txt
  [1m[92m✓[0m Completed [4mlistLibraries[0m in 0.03s
- [1m[92m✓[0m Completed [4mdownloadClientMappings[0m in 0.46s
+ [1m[92m✓[0m Completed [4mdownloadClientMappings[0m in 0.37s
 [1m*** Started working on [4mmergeMappings[0m[0m
  ↳ Running external tool net.neoforged.installertools:installertools:2.1.2:fatjar
- [1m[92m✓[0m Completed [4mdownloadClient[0m in 0.82s
+ [1m[92m✓[0m Completed [4mdownloadClient[0m in 0.77s
 [1m*** Started working on [4mstripClient[0m[0m
- [1m[92m✓[0m Completed [4mdownloadServer[0m in 1.34s
+ [1m[92m✓[0m Completed [4mdownloadServer[0m in 1.05s
 [1m*** Started working on [4mextractServer[0m[0m
  ↳ Running external tool net.neoforged.installertools:installertools:2.1.2:fatjar
- [1m[92m✓[0m Completed [4mextractServer[0m in 0.78s
+ [1m[92m✓[0m Completed [4mextractServer[0m in 0.69s
 [1m*** Started working on [4mstripServer[0m[0m
- [1m[92m✓[0m Completed [4mstripClient[0m in 3.76s
- [1m[92m✓[0m Completed [4mmergeMappings[0m in 4.26s
- [1m[92m✓[0m Completed [4mstripServer[0m in 2.61s
+ [1m[92m✓[0m Completed [4mstripServer[0m in 1.73s
+ [1m[92m✓[0m Completed [4mmergeMappings[0m in 3.38s
+ [1m[92m✓[0m Completed [4mstripClient[0m in 3.06s
 [1m*** Started working on [4mmerge[0m[0m
  ↳ Running external tool net.neoforged:mergetool:2.0.3:fatjar
- [1m[92m✓[0m Completed [4mmerge[0m in 3.62s
+ [1m[92m✓[0m Completed [4mmerge[0m in 2.55s
 [1m*** Started working on [4mrename[0m[0m
  ↳ Running external tool net.neoforged:AutoRenamingTool:2.0.3:all
- [1m[92m✓[0m Completed [4mrename[0m in 6.48s
+ [1m[92m✓[0m Completed [4mrename[0m in 4.68s
 [1m*** Started working on [4mdecompile[0m[0m
  ↳ Running external tool org.vineflower:vineflower:1.10.1
- [1m[92m✓[0m Completed [4mdecompile[0m in 63.16s
+ [1m[92m✓[0m Completed [4mdecompile[0m in 49.55s
 [1m*** Started working on [4minject[0m[0m
- [1m[92m✓[0m Completed [4minject[0m in 2.13s
+ [1m[92m✓[0m Completed [4minject[0m in 2.24s
 [1m*** Started working on [4mpatch[0m[0m
  ↳ Running external tool io.codechicken:DiffPatch:2.0.0.36:all
- [1m[92m✓[0m Completed [4mpatch[0m in 2.97s
+ [1m[92m✓[0m Completed [4mpatch[0m in 2.29s
 [1m*** Started working on [4mapplyNeoforgePatches[0m[0m
  ↳ Running external tool io.codechicken:DiffPatch:2.0.0.36:all
- [1m[92m✓[0m Completed [4mapplyNeoforgePatches[0m in 2.35s
+ [1m[92m✓[0m Completed [4mapplyNeoforgePatches[0m in 1.72s
 [1m*** Started working on [4mtransformSources[0m[0m
  ↳ Running external tool net.neoforged.jst:jst-cli-bundle:1.0.66
- [1m[92m✓[0m Completed [4mtransformSources[0m in 8.35s
+ [1m[92m✓[0m Completed [4mtransformSources[0m in 6.55s
 [1m*** Started working on [4mrecompile[0m[0m
  109 items on the compile classpath
  0 items on the sourcepath
 [1m*** Started working on [4msourcesWithNeoForge[0m[0m
  Compiling 5364 source files
- [1m[92m✓[0m Completed [4msourcesWithNeoForge[0m in 4.17s
+ [1m[92m✓[0m Completed [4msourcesWithNeoForge[0m in 3.72s
 Copied 0 resource files
- [1m[92m✓[0m Completed [4mrecompile[0m in 37.68s
+ [1m[92m✓[0m Completed [4mrecompile[0m in 28.48s
 [1m*** Started working on [4mcompiledWithNeoForge[0m[0m
- [1m[92m✓[0m Completed [4mcompiledWithNeoForge[0m in 5.14s
+ [1m[92m✓[0m Completed [4mcompiledWithNeoForge[0m in 5.38s
 [1m*** Started working on [4msourcesAndCompiledWithNeoForge[0m[0m
- [1m[92m✓[0m Completed [4msourcesAndCompiledWithNeoForge[0m in 2.77s
-Total runtime: 141.20s
+ [1m[92m✓[0m Completed [4msourcesAndCompiledWithNeoForge[0m in 2.14s
+Total runtime: 110.57s
 
 
 > Task :compileJava
-/home/runner/work/Mods-1.20.1/Mods-1.20.1/mods/radiotowers/project/src/main/java/com/radiotowers/item/TowerMeterItem.java:41: error: method does not override or implement a method from a supertype
-    @Override
-    ^
+/home/runner/work/Mods-1.20.1/Mods-1.20.1/mods/radiotowers/project/src/main/java/com/radiotowers/item/TowerMeterItem.java:46: error: getHitResult() has protected access in UseOnContext
+        BlockHitResult hitResult = context.getHitResult();
+                                          ^
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 1 error
 
 > Task :compileJava FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798428504201.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798428789509.json
 
 FAILURE: Build failed with an exception.
 
@@ -279,5 +279,5 @@ Caused by: org.gradle.api.internal.tasks.compile.CompilationFailedException: Com
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
 
 
-BUILD FAILED in 3m 5s
+BUILD FAILED in 2m 28s
 2 actionable tasks: 2 executed
