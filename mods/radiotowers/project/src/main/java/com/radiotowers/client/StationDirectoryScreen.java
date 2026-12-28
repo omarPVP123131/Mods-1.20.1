@@ -98,8 +98,9 @@ public class StationDirectoryScreen extends RadioScreenBase {
             RadioUi.badge(g, font, left + panelW - 146, top + 6,
                     RadioText.str(KEY + "badge.synthesizer"), 0xFF391F54, RadioUi.DIMENSIONAL);
         }
+        int countRight = dimensionalActive ? left + panelW - 154 : left + panelW - 10;
         RadioUi.textRight(g, font, RadioText.str(KEY + "active_count", stations.size()),
-                left + panelW - 10, top + 8, RadioUi.MUTED);
+                countRight, top + 8, RadioUi.MUTED);
 
         if (filtered.isEmpty()) {
             RadioUi.textCentered(g, font,
@@ -111,7 +112,8 @@ public class StationDirectoryScreen extends RadioScreenBase {
                             : RadioText.str(KEY + "empty.try_search"),
                     left + panelW / 2, top + 122, RadioUi.MUTED);
         } else {
-            RadioUi.text(g, font, RadioText.str(KEY + "hint"), left + 10, top + 215, RadioUi.MUTED);
+            RadioUi.text(g, font, RadioUi.trim(font, RadioText.str(KEY + "hint"), panelW - 92),
+                    left + 10, top + 215, RadioUi.MUTED);
         }
         RadioUi.scrollbar(g, left + panelW - 12, top + 49, ROWS * ROW_HEIGHT - 3, offset, ROWS, filtered.size());
     }

@@ -36,9 +36,9 @@ public final class RadioHud {
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
             int panelW = 236;
-            int panelH = 30;
+            int panelH = 34;
             int x = (sw - panelW) / 2;
-            int y = sh - 64;
+            int y = sh - 66;
 
             g.fill(x, y, x + panelW, y + panelH, 0xC010141C);
             g.fill(x, y, x + panelW, y + 1, 0xFFFFB454);
@@ -47,19 +47,22 @@ public final class RadioHud {
             g.fill(x + panelW - 1, y, x + panelW, y + panelH, 0xFF2A3444);
 
             String freq = String.format(Locale.ROOT, "%.1f", state.frequency());
-            g.drawString(font, freq, x + 6, y + 4, 0xFFFFB454);
-            String current = font.plainSubstrByWidth(state.current(), panelW - 44);
-            g.drawString(font, current, x + 34, y + 4, 0xFFE8EEF4);
+            int chipW = font.width(freq) + 10;
+            g.fill(x + 6, y + 5, x + 6 + chipW, y + 16, 0xFF3A2A12);
+            g.drawString(font, freq, x + 11, y + 6, 0xFFFFB454);
+            int titleX = x + 12 + chipW;
+            String current = font.plainSubstrByWidth(state.current(), Math.max(20, x + panelW - 30 - titleX));
+            g.drawString(font, current, titleX, y + 6, 0xFFE8EEF4);
 
             if (state.paused()) {
-                g.fill(x + panelW - 16, y + 4, x + panelW - 13, y + 11, 0xFFFF7777);
-                g.fill(x + panelW - 10, y + 4, x + panelW - 7, y + 11, 0xFFFF7777);
+                g.fill(x + panelW - 16, y + 6, x + panelW - 13, y + 13, 0xFFFF7777);
+                g.fill(x + panelW - 10, y + 6, x + panelW - 7, y + 13, 0xFFFF7777);
             }
 
             if (state.durationSeconds() > 0) {
-                int barX = x + 6;
+                int barX = x + 8;
                 int barY = y + panelH - 8;
-                int barW = panelW - 12;
+                int barW = panelW - 16;
                 g.fill(barX, barY, barX + barW, barY + 3, 0xFF2A3444);
                 int filled = (int) Math.round(barW * Math.max(0.0,
                         Math.min(1.0, state.positionSeconds() / (double) state.durationSeconds())));

@@ -34,7 +34,7 @@ public class RadioReceiverScreen extends RadioScreenBase {
     private RadioButton powerButton;
 
     public RadioReceiverScreen(OpenRadioScreenPayload data) {
-        super(titleFor(data.mode()), 292, 222);
+        super(titleFor(data.mode()), 292, 228);
         this.mode = data.mode();
         this.pos = data.pos();
         this.frequency = data.frequency();
@@ -81,12 +81,12 @@ public class RadioReceiverScreen extends RadioScreenBase {
         addRenderableWidget(new RadioButton(left + 260, top + 28, 22, 48, ">", RadioButton.Style.NORMAL,
                 b -> dial.step(0.1)).tip("+0.1 MHz"));
 
-        addRenderableWidget(new VolumeSlider(left + 10, top + 162, 272, 18, volume, value -> {
+        addRenderableWidget(new VolumeSlider(left + 10, top + 164, 272, 18, volume, value -> {
             volume = value;
             sendUpdate();
         }));
 
-        powerButton = addRenderableWidget(new RadioButton(left + 10, top + 184, 272, 18, "", RadioButton.Style.NORMAL, b -> {
+        powerButton = addRenderableWidget(new RadioButton(left + 10, top + 188, 272, 18, "", RadioButton.Style.NORMAL, b -> {
             powered = !powered;
             refreshPower();
             sendUpdate();
@@ -243,6 +243,6 @@ public class RadioReceiverScreen extends RadioScreenBase {
                     RadioUi.DIMENSIONAL);
         }
 
-        feedbackLine(g, left + 10, top + 207, 272, RadioText.str(KEY + "hint"));
+        feedbackLine(g, left + 10, top + 213, 272, RadioText.str(KEY + "hint"));
     }
 }
