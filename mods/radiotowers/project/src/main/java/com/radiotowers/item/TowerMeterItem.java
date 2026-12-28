@@ -43,8 +43,7 @@ public class TowerMeterItem extends Item {
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
         Player player = context.getPlayer();
-        BlockHitResult hitResult = context.getHitResult();
-        BlockPos pos = hitResult.getBlockPos();
+        BlockPos pos = context.getClickedPos();
         BlockState state = level.getBlockState(pos);
         if (level.isClientSide) return InteractionResult.sidedSuccess(true);
         if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
