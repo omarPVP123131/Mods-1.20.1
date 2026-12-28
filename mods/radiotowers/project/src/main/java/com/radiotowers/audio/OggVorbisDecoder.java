@@ -16,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 final class OggVorbisDecoder {
+    private static final int MAX_DECODED_BYTES = 256 * 1024 * 1024;
+
     private OggVorbisDecoder() {}
 
     static DecodedAudio decode(Path file) throws IOException {
@@ -71,6 +73,9 @@ final class OggVorbisDecoder {
                                 int samples;
                                 while ((samples = dsp.synthesis_pcmout(pcm, index)) > 0) {
                                     appendPcm(decoded, pcm[0], index, samples, info.channels);
+                                    if (decoded.size() > MAX_DECODED_BYTES) {
+                                        throw new IOException("El audio OGG decodificado supera el límite de 256 MB.");
+                                    }
                                     dsp.synthesis_read(samples);
                                 }
                             }
