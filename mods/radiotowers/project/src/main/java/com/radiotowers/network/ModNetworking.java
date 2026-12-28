@@ -66,18 +66,60 @@ public final class ModNetworking {
     }
 
     public static void tickOpenScreens(MinecraftServer server) {
-        if (OPEN_SCREENS.isEmpty()) return;
         stateTickCounter++;
         if (stateTickCounter < 20) return;
         stateTickCounter = 0;
-        for (UUID playerId : List.copyOf(OPEN_SCREENS.keySet())) {
-            ServerPlayer player = server.getPlayerList().getPlayer(playerId);
-            if (player == null) {
-                OPEN_SCREENS.remove(playerId);
-                continue;
+        if (!OPEN_SCREENS.isEmpty()) {
+            for (UUID playerId : List.copyOf(OPEN_SCREENS.keySet())) {
+                ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+                if (player == null) {
+                    OPEN_SCREENS.remove(playerId);
+                    continue;
+                }
+                pushState(player);
             }
-            pushState(player);
         }
+        tickHudStates(server);
+    }
+
+    /** Empuja el estado de "ahora suena" a los jugadores sintonizados sin pantalla abierta (alimenta el HUD). */
+    private static void tickHudStates(MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (OPEN_SCREENS.containsKey(player.getUUID())) continue;
+            Optional<Double> tuned = RadioNetworkManager.getPlayerFrequency(player.getUUID());
+            if (tuned.isPresent()) sendHudState(player, tuned.get());
+        }
+    }
+
+    private static void sendHudState(ServerPlayer player, double freq) {
+        var sigOpt = Reception.find(player, player.level().dimension(), player.blockPosition(), freq);
+        StationStatePayload.Link link = sigOpt.map(sig -> {
+            if (sig.dimensional()) return StationStatePayload.Link.DIMENSIONAL;
+            return sig.node().isRepeater() ? StationStatePayload.Link.REPEATER : StationStatePayload.Link.TOWER;
+        }).orElse(StationStatePayload.Link.NONE);
+        PacketDistributor.sendToPlayer(player, new StationStatePayload(
+                freq,
+                true,
+                sigOpt.map(s -> s.node().stationName()).orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal")),
+                sigOpt.isPresent() ? AudioStreamManager.getActiveLabel(freq) : "",
+                sigOpt.isPresent() && AudioStreamManager.isPaused(freq),
+                sigOpt.isPresent() ? AudioStreamManager.getQueueLabels(freq) : List.of(),
+                sigOpt.map(Reception.Signal::quality).orElse(0.0),
+                sigOpt.map(Reception.Signal::distance).orElse(0),
+                link,
+                0,
+                sigOpt.map(s -> s.node().antennaHeight()).orElse(0),
+                sigOpt.map(s -> s.node().hasTip()).orElse(false),
+                sigOpt.map(s -> s.node().range()).orElse(0.0),
+                AudioStreamManager.getLoopMode(freq).ordinal(),
+                AudioStreamManager.hasHistory(freq),
+                false,
+                sigOpt.isPresent() ? AudioStreamManager.getLastError(freq) : "",
+                sigOpt.isPresent() ? (int) Math.max(0, AudioStreamManager.getPositionSeconds(freq)) : 0,
+                sigOpt.isPresent() ? (int) AudioStreamManager.getDurationSeconds(freq) : -1,
+                AudioStreamManager.isShuffle(freq),
+                sigOpt.isPresent() ? AudioStreamManager.getPendingRequestLabels(freq) : List.of()
+        ));
     }
 
     public static void pushState(ServerPlayer player) {
@@ -461,6 +503,19 @@ public final class ModNetworking {
                                 "command.radiotowers.requests.empty", formatFrequency(tx.getFrequency())), true);
                     }
                     pushState(player);
+                }
+                case SUBMIT_REQUEST -> {
+                    var tuned = RadioNetworkManager.getPlayerFrequency(player.getUUID());
+                    if (tuned.isEmpty()) {
+                        player.displayClientMessage(RadioText.error(
+                                "command.radiotowers.request.need_tuned"), true);
+                        return;
+                    }
+                    var result = AudioStreamManager.submitRequest(
+                            player.getName().getString(), tuned.get(), payload.text());
+                    player.displayClientMessage(result.ok()
+                            ? RadioText.radio(result.message())
+                            : RadioText.error(result.message()), true);
                 }
                 case CLEAR_QUEUE -> {
                     RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);

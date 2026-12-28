@@ -10,7 +10,7 @@
     {
       "type": "patchouli:multiblock",
       "name": "Radio Booth (3D)",
-      "enable_visualize": true,
+      "enable_visualize": false,
       "multiblock": {
         "mapping": {
           "0": "radiotowers:radio_transmitter[powered=true]",

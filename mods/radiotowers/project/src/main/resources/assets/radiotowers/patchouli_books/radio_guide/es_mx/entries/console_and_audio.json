@@ -32,6 +32,11 @@
       "type": "patchouli:text",
       "title": "Peticiones, Auto-DJ y grabación",
       "text": "Cualquier oyente puede pedir rolas sin ser operador: /radio request <rola o enlace> manda la petición a la estación que tiene sintonizada (hasta 16 en espera). Revísalas con /radio requests <frecuencia> y aprueba o rechaza por número con /radio requests approve|deny <frecuencia> [número], o usa los botones Aprobar/Rechazar de la pestaña Cola en la consola para la más vieja. Si activas autoDjEnabled en la config, una estación sin nada sonando y con la cola vacía sigue sola su playlist guardada: la playlist 'day' o 'night' según la hora del juego, o la predeterminada. Los operadores también pueden grabar una estación a un WAV en config/radiotowers/audio/recordings/ con /radio recordfile start|stop <frecuencia> (maxRecordingMinutes topa la duración)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Peticiones, grabación y HUD — sin comandos",
+      "text": "Ya nadie necesita comandos para pedir rolas: fabrica un $(item)Ticket de petición$() (papel + tinta) y dale clic derecho mientras escuchas una estación para escribir una rola, enlace o archivo local — llega a la bandeja del DJ de esa estación. Para grabar un casete, pon la $(item)Grabadora de casetes$(), dale clic derecho con un $(item)Casete$() vacío en la mano y va a grabar lo que suene en la estación sintonizada (o la más cercana) — se prende la lámpara roja. Dale clic otra vez con el casete en la mano para parar y escribir la rola en él. Y mientras escuchas donde sea, un indicadorcito sobre tu hotbar muestra la frecuencia, la rola que suena y su progreso."
     }
   ]
 }

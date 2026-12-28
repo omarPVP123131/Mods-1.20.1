@@ -53,6 +53,8 @@ public class RadioTowersMod {
                         output.accept(ModItems.RADIO_RECEIVER.get());
                         output.accept(ModItems.RADIO_SPEAKER.get());
                         output.accept(ModItems.STUDIO_MIC.get());
+                        output.accept(ModItems.CASSETTE_RECORDER.get());
+                        output.accept(ModItems.REQUEST_TICKET.get());
                         output.accept(ModItems.PORTABLE_RADIO.get());
                         output.accept(ModItems.REMOTE_CONTROL.get());
                         output.accept(ModItems.DIMENSIONAL_SYNTHESIZER.get());

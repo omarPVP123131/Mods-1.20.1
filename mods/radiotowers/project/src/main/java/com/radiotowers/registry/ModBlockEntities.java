@@ -30,4 +30,8 @@ public class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StudioMicBlockEntity>> STUDIO_MIC =
             BLOCK_ENTITIES.register("studio_mic", () ->
                     BlockEntityType.Builder.of(StudioMicBlockEntity::new, ModBlocks.STUDIO_MIC.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CassetteRecorderBlockEntity>> CASSETTE_RECORDER =
+            BLOCK_ENTITIES.register("cassette_recorder", () ->
+                    BlockEntityType.Builder.of(CassetteRecorderBlockEntity::new, ModBlocks.CASSETTE_RECORDER.get()).build(null));
 }

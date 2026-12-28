@@ -1,38 +1,101 @@
 {
   "textures": {
-    "tex": "radiotowers:block/antenna_tip",
-    "particle": "radiotowers:block/antenna_tip"
+    "metal": "radiotowers:block/antenna_tip"
   },
   "elements": [
     {
       "from": [
-        6,
+        5,
         0,
-        6
+        5
       ],
       "to": [
-        10,
-        14,
-        10
+        11,
+        3,
+        11
       ],
       "faces": {
         "north": {
-          "texture": "#tex"
+          "texture": "#metal"
         },
         "south": {
-          "texture": "#tex"
+          "texture": "#metal"
         },
         "east": {
-          "texture": "#tex"
+          "texture": "#metal"
         },
         "west": {
-          "texture": "#tex"
+          "texture": "#metal"
         },
         "up": {
-          "texture": "#tex"
+          "texture": "#metal"
         },
         "down": {
-          "texture": "#tex"
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        3,
+        7
+      ],
+      "to": [
+        9,
+        10,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        10,
+        5
+      ],
+      "to": [
+        11,
+        16,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal"
+        },
+        "south": {
+          "texture": "#metal"
+        },
+        "east": {
+          "texture": "#metal"
+        },
+        "west": {
+          "texture": "#metal"
+        },
+        "up": {
+          "texture": "#metal"
+        },
+        "down": {
+          "texture": "#metal"
         }
       }
     }

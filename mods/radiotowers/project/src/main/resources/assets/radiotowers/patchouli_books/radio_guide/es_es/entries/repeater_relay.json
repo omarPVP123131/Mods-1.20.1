@@ -10,7 +10,7 @@
     {
       "type": "patchouli:multiblock",
       "name": "Nodo repetidor (3D)",
-      "enable_visualize": true,
+      "enable_visualize": false,
       "multiblock": {
         "mapping": {
           "T": "radiotowers:antenna_tip",

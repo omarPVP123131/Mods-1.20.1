@@ -32,6 +32,11 @@
       "type": "patchouli:text",
       "title": "Requests, Auto-DJ & recording",
       "text": "Listeners can ask for songs without being operators: /radio request <song or link> sends the request to the station they are tuned to (up to 16 pending). Review them with /radio requests <frequency>, approve or deny by number with /radio requests approve|deny <frequency> [number], or use the Approve/Deny buttons on the console's Queue tab for the oldest one. With autoDjEnabled in the config, a station with nothing playing and an empty queue keeps playing its saved playlist by itself: the 'day' or 'night' named playlist when the game time matches, otherwise the default one. Operators can also capture a station to a WAV file in config/radiotowers/audio/recordings/ with /radio recordfile start|stop <frequency> (maxRecordingMinutes caps the length)."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Requests, recording & HUD — no commands needed",
+      "text": "Listeners no longer need commands: craft a $(item)Song Request Ticket$() (paper + ink) and right-click it while tuned to a station to type a song, link or local file — it lands in that station's DJ inbox. To record a cassette, place the $(item)Cassette Recorder$(), right-click it with an empty $(item)Cassette Tape$() in hand and it starts capturing whatever the tuned (or nearest) station is playing — the red lamp lights up. Right-click again with the cassette in hand to stop and write the track onto it. And while you listen anywhere, a small HUD chip above your hotbar shows the frequency, the current song and its progress."
     }
   ]
 }

@@ -67,4 +67,12 @@ public class ModBlocks {
                     .lightLevel(state -> state.getValue(StudioMicBlock.LIVE) ? 4 : 0)
                     .requiresCorrectToolForDrops()
                     .noOcclusion()));
+
+    public static final DeferredBlock<Block> CASSETTE_RECORDER = BLOCKS.register("cassette_recorder",
+            () -> new CassetteRecorderBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(2.5F, 4.0F)
+                    .sound(SoundType.METAL)
+                    .lightLevel(state -> state.getValue(CassetteRecorderBlock.RECORDING) ? 5 : 0)
+                    .requiresCorrectToolForDrops()));
 }

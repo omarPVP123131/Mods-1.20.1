@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "recording=false": {
+      "model": "radiotowers:block/cassette_recorder"
+    },
+    "recording=true": {
+      "model": "radiotowers:block/cassette_recorder_rec"
+    }
+  }
+}

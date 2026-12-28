@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "III",
+    "RCR",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "C": {
+      "item": "radiotowers:cassette_tape"
+    }
+  },
+  "result": {
+    "id": "radiotowers:cassette_recorder",
+    "count": 1
+  }
+}

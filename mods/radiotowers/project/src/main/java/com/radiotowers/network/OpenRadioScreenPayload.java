@@ -31,7 +31,7 @@ public record OpenRadioScreenPayload(
 ) implements CustomPacketPayload {
 
     public enum Mode {
-        TRANSMITTER, RECEIVER, PORTABLE, DIMENSIONAL;
+        TRANSMITTER, RECEIVER, PORTABLE, DIMENSIONAL, REQUEST_TICKET;
 
         public static final StreamCodec<ByteBuf, Mode> STREAM_CODEC =
                 ByteBufCodecs.VAR_INT.map(i -> Mode.values()[Math.max(0, Math.min(Mode.values().length - 1, i))], Enum::ordinal);

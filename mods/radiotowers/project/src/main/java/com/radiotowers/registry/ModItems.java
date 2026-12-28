@@ -5,6 +5,7 @@ import com.radiotowers.item.CassetteTapeItem;
 import com.radiotowers.item.DimensionalSynthesizerItem;
 import com.radiotowers.item.PortableRadioItem;
 import com.radiotowers.item.RadioManualItem;
+import com.radiotowers.item.RequestTicketItem;
 import com.radiotowers.item.RemoteControlItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -29,6 +30,8 @@ public class ModItems {
             ITEMS.registerSimpleBlockItem("radio_speaker", ModBlocks.RADIO_SPEAKER);
     public static final DeferredItem<BlockItem> STUDIO_MIC =
             ITEMS.registerSimpleBlockItem("studio_mic", ModBlocks.STUDIO_MIC);
+    public static final DeferredItem<BlockItem> CASSETTE_RECORDER =
+            ITEMS.registerSimpleBlockItem("cassette_recorder", ModBlocks.CASSETTE_RECORDER);
 
     public static final DeferredItem<Item> PORTABLE_RADIO = ITEMS.register("portable_radio",
             () -> new PortableRadioItem(new Item.Properties().stacksTo(1)));
@@ -40,4 +43,6 @@ public class ModItems {
             () -> new CassetteTapeItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> RADIO_MANUAL = ITEMS.register("radio_manual",
             () -> new RadioManualItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<Item> REQUEST_TICKET = ITEMS.register("request_ticket",
+            () -> new RequestTicketItem(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));
 }

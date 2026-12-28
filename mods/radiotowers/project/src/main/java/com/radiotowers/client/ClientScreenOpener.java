@@ -12,10 +12,24 @@ import java.util.List;
 public final class ClientScreenOpener {
     private ClientScreenOpener() {}
 
+    private static StationStatePayload lastHudState;
+    private static long lastHudStamp;
+
+    /** Último estado recibido (para el HUD "ahora suena"), o null si nunca llegó ninguno. */
+    public static StationStatePayload lastHudState() {
+        return lastHudState;
+    }
+
+    public static long lastHudStamp() {
+        return lastHudStamp;
+    }
+
     public static void open(OpenRadioScreenPayload payload) {
         Minecraft mc = Minecraft.getInstance();
         if (payload.mode() == OpenRadioScreenPayload.Mode.TRANSMITTER) {
             mc.setScreen(new RadioTransmitterScreen(payload));
+        } else if (payload.mode() == OpenRadioScreenPayload.Mode.REQUEST_TICKET) {
+            mc.setScreen(new RequestTicketScreen(payload));
         } else {
             mc.setScreen(new RadioReceiverScreen(payload));
         }
@@ -35,6 +49,8 @@ public final class ClientScreenOpener {
     }
 
     public static void updateStationState(StationStatePayload payload) {
+        lastHudState = payload;
+        lastHudStamp = System.currentTimeMillis();
         var screen = Minecraft.getInstance().screen;
         if (screen instanceof RadioTransmitterScreen txScreen) {
             txScreen.applyState(payload);
