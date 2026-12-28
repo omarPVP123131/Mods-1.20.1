@@ -41,9 +41,7 @@ public final class ClientScreenOpener {
 
     public static void updateLocalAudio(BlockPos pos, List<String> files) {
         var screen = Minecraft.getInstance().screen;
-        if (screen instanceof LocalAudioBrowserScreen browser) {
-            browser.updateFiles(pos, files);
-        } else if (screen instanceof RadioTransmitterScreen txScreen) {
+        if (screen instanceof RadioTransmitterScreen txScreen) {
             txScreen.updateLocalFiles(pos, files);
         }
     }

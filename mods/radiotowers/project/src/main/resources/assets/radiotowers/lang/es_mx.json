@@ -415,5 +415,8 @@
   "screen.radiotowers.transmitter.folder.all": "Todas las carpetas",
   "screen.radiotowers.transmitter.folder.root": "Raíz",
   "screen.radiotowers.transmitter.folder.tooltip": "Filtro de carpeta: %s (clic para cambiar)",
-  "screen.radiotowers.transmitter.folder.now": "Carpeta: %s"
+  "screen.radiotowers.transmitter.folder.now": "Carpeta: %s",
+  "command.radiotowers.tuned_station": "Sintonizado en %s · %s",
+  "command.radiotowers.tuned_playing": "Sintonizado en %s · %s — sonando: %s",
+  "message.radiotowers.recorder.elapsed": "Grabando %s en %s · %s — usa un casete para parar"
 }

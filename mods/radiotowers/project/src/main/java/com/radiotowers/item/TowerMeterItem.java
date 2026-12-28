@@ -129,6 +129,11 @@ public class TowerMeterItem extends Item {
             say(player, RadioText.tr("message.radiotowers.meter.now_playing", playing), false);
         }
         say(player, RadioText.tr("message.radiotowers.meter.queue", AudioStreamManager.getQueueSize(freq)), false);
+        long listeners = player.getServer().getPlayerList().getPlayers().stream()
+                .filter(p -> RadioNetworkManager.getPlayerFrequency(p.getUUID())
+                        .map(f -> Math.abs(f - freq) < 0.05).orElse(false))
+                .count();
+        say(player, RadioText.tr("message.radiotowers.meter.listeners", listeners), false);
         say(player, RadioText.tr("message.radiotowers.meter.actionbar", tx.getStationName(), freqText(freq)), true);
     }
 

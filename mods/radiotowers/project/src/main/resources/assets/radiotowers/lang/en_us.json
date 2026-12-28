@@ -415,5 +415,8 @@
   "screen.radiotowers.transmitter.folder.all": "All folders",
   "screen.radiotowers.transmitter.folder.root": "Root",
   "screen.radiotowers.transmitter.folder.tooltip": "Folder filter: %s (click to change)",
-  "screen.radiotowers.transmitter.folder.now": "Folder: %s"
+  "screen.radiotowers.transmitter.folder.now": "Folder: %s",
+  "command.radiotowers.tuned_station": "Tuned to %s · %s",
+  "command.radiotowers.tuned_playing": "Tuned to %s · %s — now playing: %s",
+  "message.radiotowers.recorder.elapsed": "Recording %s on %s · %s elapsed — hold a cassette to stop"
 }

@@ -56,7 +56,22 @@ public final class RadioHud {
             int chipW = font.width(freq) + 10;
             g.fill(x + 6, y + 5, x + 6 + chipW, y + 16, 0xFF3A2A12);
             g.drawString(font, freq, x + 11, y + 6, 0xFFFFB454);
-            int titleX = x + 12 + chipW;
+
+            int linkColor = switch (state.link()) {
+                case DIMENSIONAL -> RadioUi.DIMENSIONAL;
+                case REPEATER -> RadioUi.CYAN;
+                case NONE -> 0xFF8FA3B8;
+                default -> 0xFFFFB454;
+            };
+            int barsX = x + 10 + chipW;
+            double[] thresholds = {0.05, 0.35, 0.65, 0.90};
+            int[] heights = {4, 7, 10, 12};
+            for (int i = 0; i < 4; i++) {
+                int bx = barsX + i * 5;
+                g.fill(bx, y + 16 - heights[i], bx + 3, y + 16,
+                        state.signal() >= thresholds[i] ? linkColor : 0xFF2A3444);
+            }
+            int titleX = barsX + 24;
 
             long now = System.currentTimeMillis();
             boolean showVolume = state.volume() < 100 || now - lastVolumeAdjustMs < 2_000;
@@ -75,10 +90,25 @@ public final class RadioHud {
                 g.fill(x + panelW - 10, y + 6, x + panelW - 7, y + 13, 0xFFFF7777);
             }
 
-            if (state.durationSeconds() > 0) {
-                String timeText = CassetteTapeItem.formatDuration(state.positionSeconds())
-                        + " / " + CassetteTapeItem.formatDuration(state.durationSeconds());
+            String timeText = state.durationSeconds() > 0
+                    ? CassetteTapeItem.formatDuration(state.positionSeconds())
+                            + " / " + CassetteTapeItem.formatDuration(state.durationSeconds())
+                    : "";
+            StringBuilder sub = new StringBuilder();
+            if (state.stationName() != null && !state.stationName().isBlank()) sub.append(state.stationName());
+            if (state.queue() != null && !state.queue().isEmpty()) {
+                if (sub.length() > 0) sub.append("  ");
+                sub.append("+").append(state.queue().size());
+            }
+            if (sub.length() > 0) {
+                int subMaxW = panelW - 16 - (timeText.isEmpty() ? 0 : font.width(timeText) + 8);
+                g.drawString(font, RadioUi.trim(font, sub.toString(), Math.max(20, subMaxW)), x + 8, y + 19, 0xFF8FA3B8);
+            }
+            if (!timeText.isEmpty()) {
                 g.drawString(font, timeText, x + panelW - 8 - font.width(timeText), y + 19, 0xFF8FA3B8);
+            }
+
+            if (state.durationSeconds() > 0) {
                 int barX = x + 8;
                 int barY = y + panelH - 8;
                 int barW = panelW - 16;

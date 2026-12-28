@@ -115,7 +115,10 @@ public class CassetteRecorderBlock extends BaseEntityBlock {
         }
         ItemStack held = player.getMainHandItem();
         if (!(held.getItem() instanceof CassetteTapeItem)) {
-            player.displayClientMessage(RadioText.error("message.radiotowers.recorder.need_cassette"), true);
+            long elapsed = Math.max(1, (System.currentTimeMillis() - recorder.getStartMillis()) / 1000);
+            player.displayClientMessage(RadioText.radio("message.radiotowers.recorder.elapsed",
+                    recorder.getLabel(), freqText(recorder.getFrequency()),
+                    CassetteTapeItem.formatDuration(elapsed)), true);
             return InteractionResult.SUCCESS;
         }
         finishRecording(level, pos, state, recorder, player);

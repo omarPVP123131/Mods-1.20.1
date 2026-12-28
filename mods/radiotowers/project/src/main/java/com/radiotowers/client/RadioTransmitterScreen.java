@@ -812,6 +812,10 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         boolean enter = keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER;
+        if (enter && activeTab == Tab.SONGS && getFocused() == songSearchInput && !filteredFiles.isEmpty()) {
+            playSongSlot(0);
+            return true;
+        }
         if (enter && activeTab == Tab.LINK && getFocused() == mediaInput) {
             playMediaInput();
             return true;

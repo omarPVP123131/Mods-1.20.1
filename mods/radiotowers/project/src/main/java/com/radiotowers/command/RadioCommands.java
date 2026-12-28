@@ -24,6 +24,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import com.radiotowers.radio.RadioNetworkManager;
+import com.radiotowers.radio.Reception;
 import com.radiotowers.radio.RadioNetworkSavedData;
 import com.radiotowers.voice.RadioVoicechatPlugin;
 
@@ -61,7 +62,16 @@ public final class RadioCommands {
                                     double freq = RadioNetworkManager.normalizeFreq(DoubleArgumentType.getDouble(ctx, "frequency"));
                                     RadioNetworkManager.tunePlayer(player.getUUID(), freq);
                                     RadioVoicechatPlugin.refreshRouting(ctx.getSource().getServer());
-                                    ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned", freqText(freq)), false);
+                                    var signal = Reception.find(player, player.level().dimension(), player.blockPosition(), freq);
+                                    if (signal.isPresent()) {
+                                        String station = signal.get().node().stationName();
+                                        String playing = AudioStreamManager.getActiveLabel(freq);
+                                        ctx.getSource().sendSuccess(() -> playing.isEmpty()
+                                                ? radio("command.radiotowers.tuned_station", freqText(freq), station)
+                                                : radio("command.radiotowers.tuned_playing", freqText(freq), station, playing), false);
+                                    } else {
+                                        ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned", freqText(freq)), false);
+                                    }
                                     return 1;
                                 })))
                 .then(Commands.literal("vol")
