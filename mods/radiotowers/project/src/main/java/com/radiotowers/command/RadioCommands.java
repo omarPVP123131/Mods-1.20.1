@@ -488,9 +488,10 @@ public final class RadioCommands {
     private static int playlistImport(CommandSourceStack source, double freq, String fileArg, String name) {
         String base = Path.of(fileArg == null ? "" : fileArg.trim()).getFileName().toString();
         if (!base.toLowerCase(Locale.ROOT).endsWith(".m3u")) base = base + ".m3u";
-        Path file = AudioStreamManager.AUDIO_DIR.resolve("playlists").resolve(base);
+        final String baseName = base;
+        Path file = AudioStreamManager.AUDIO_DIR.resolve("playlists").resolve(baseName);
         if (!Files.isRegularFile(file)) {
-            source.sendSuccess(() -> radio("command.radiotowers.playlist.file_none", base), false);
+            source.sendSuccess(() -> radio("command.radiotowers.playlist.file_none", baseName), false);
             return 0;
         }
         List<M3uPlaylistIO.Track> tracks;
@@ -506,7 +507,7 @@ public final class RadioCommands {
         }
         RadioNetworkSavedData.get(source.getServer()).savePlaylist(freq, name, entries);
         int count = entries.size();
-        source.sendSuccess(() -> radio("command.radiotowers.playlist.imported", count, base, freqText(freq)), false);
+        source.sendSuccess(() -> radio("command.radiotowers.playlist.imported", count, baseName, freqText(freq)), false);
         return count;
     }
 
