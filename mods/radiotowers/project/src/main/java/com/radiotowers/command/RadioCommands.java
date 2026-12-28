@@ -342,7 +342,7 @@ public final class RadioCommands {
                                         .executes(ctx -> recordfileStart(ctx.getSource(), freqArg(ctx)))))
                         .then(Commands.literal("stop")
                                 .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
-                                        .executes(ctx -> recordfileStop(ctx.getSource(), freqArg(ctx)))))
+                                        .executes(ctx -> recordfileStop(ctx.getSource(), freqArg(ctx))))))
                 .then(Commands.literal("emergency")
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.argument("message", StringArgumentType.greedyString())
