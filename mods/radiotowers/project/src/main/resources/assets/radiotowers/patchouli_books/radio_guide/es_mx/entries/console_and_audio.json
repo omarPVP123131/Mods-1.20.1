@@ -27,6 +27,11 @@
       "type": "patchouli:text",
       "title": "Buscar, lo que sigue y las playlists",
       "text": "El botón » en cualquier rola o resultado la manda a sonar a continuación, en cuanto termine la actual. En la pestaña Enlace, Buscar en web ya muestra la lista de resultados (título, canal y duración): clic para reproducir, » para que siga luego luego o + para mandarla a la cola. Las playlists de la estación ahora pueden tener nombre: /radio playlist save <frecuencia> [nombre], y load/delete usan el mismo nombre opcional. Además se comparten como archivo: export guarda un .m3u en config/radiotowers/audio/playlists/ e import <frecuencia> <archivo> [nombre] lo regresa a una estación."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Peticiones, Auto-DJ y grabación",
+      "text": "Cualquier oyente puede pedir rolas sin ser operador: /radio request <rola o enlace> manda la petición a la estación que tiene sintonizada (hasta 16 en espera). Revísalas con /radio requests <frecuencia> y aprueba o rechaza por número con /radio requests approve|deny <frecuencia> [número], o usa los botones Aprobar/Rechazar de la pestaña Cola en la consola para la más vieja. Si activas autoDjEnabled en la config, una estación sin nada sonando y con la cola vacía sigue sola su playlist guardada: la playlist 'day' o 'night' según la hora del juego, o la predeterminada. Los operadores también pueden grabar una estación a un WAV en config/radiotowers/audio/recordings/ con /radio recordfile start|stop <frecuencia> (maxRecordingMinutes topa la duración)."
     }
   ]
 }

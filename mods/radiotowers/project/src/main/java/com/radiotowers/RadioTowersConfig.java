@@ -31,6 +31,8 @@ public final class RadioTowersConfig {
     public static final ModConfigSpec.IntValue MAX_SIMULTANEOUS_STREAMS;
     public static final ModConfigSpec.BooleanValue NORMALIZE_LOUDNESS;
     public static final ModConfigSpec.DoubleValue FADE_SECONDS;
+    public static final ModConfigSpec.BooleanValue AUTO_DJ_ENABLED;
+    public static final ModConfigSpec.IntValue MAX_RECORDING_MINUTES;
 
     static {
         BUILDER.push("torres");
@@ -90,6 +92,10 @@ public final class RadioTowersConfig {
                 .define("normalizeLoudness", false);
         FADE_SECONDS = BUILDER.comment("Fundido de entrada/salida entre pistas en segundos (0 = desactivado). El fundido de salida solo aplica cuando se conoce la duracion de la pista.")
                 .defineInRange("fadeSeconds", 0.0, 0.0, 5.0);
+        AUTO_DJ_ENABLED = BUILDER.comment("Auto-DJ: cuando una estacion no suena nada y su cola esta vacia, sigue su playlist guardada (la 'day'/'night' segun la hora del juego, o la predeterminada).")
+                .define("autoDjEnabled", false);
+        MAX_RECORDING_MINUTES = BUILDER.comment("Duracion maxima en minutos de una grabacion de estacion (/radio recordfile).")
+                .defineInRange("maxRecordingMinutes", 15, 1, 120);
         BUILDER.pop();
 
         SPEC = BUILDER.build();

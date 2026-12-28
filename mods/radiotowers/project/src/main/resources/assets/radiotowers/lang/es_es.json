@@ -347,5 +347,22 @@
   "screen.radiotowers.transmitter.search.results_found": "%s resultado(s)",
   "screen.radiotowers.transmitter.search.results": "Resultados para '%s'",
   "screen.radiotowers.transmitter.song.next.tooltip": "Reproducir a continuación",
-  "screen.radiotowers.transmitter.search_result.tooltip": "Clic para reproducir este resultado ahora"
+  "screen.radiotowers.transmitter.search_result.tooltip": "Clic para reproducir este resultado ahora",
+  "command.radiotowers.request.need_tuned": "Sintoniza primero una frecuencia con /radio tune <frecuencia>.",
+  "command.radiotowers.request.sent": "Petición enviada a %s. El DJ la revisará.",
+  "command.radiotowers.request.full": "La bandeja de peticiones de %s está llena.",
+  "command.radiotowers.requests.header": "Peticiones pendientes en %s (%s):",
+  "command.radiotowers.requests.empty": "No hay peticiones pendientes en %s.",
+  "command.radiotowers.request.approved": "Petición #%s aprobada: %s",
+  "command.radiotowers.request.denied": "Petición #%s rechazada: %s",
+  "command.radiotowers.request.invalid_index": "No hay ninguna petición #%s en %s.",
+  "command.radiotowers.recordfile.started": "Grabando %s en %s",
+  "command.radiotowers.recordfile.stopped": "Grabación guardada en %s",
+  "command.radiotowers.recordfile.already": "%s ya está grabando.",
+  "command.radiotowers.recordfile.none": "%s no está grabando.",
+  "screen.radiotowers.transmitter.queue.approve": "Aprobar",
+  "screen.radiotowers.transmitter.queue.deny": "Rechazar",
+  "screen.radiotowers.transmitter.queue.approve.tooltip": "Aprobar la petición más antigua",
+  "screen.radiotowers.transmitter.queue.deny.tooltip": "Rechazar la petición más antigua",
+  "screen.radiotowers.transmitter.queue.request": "Petición: %s"
 }

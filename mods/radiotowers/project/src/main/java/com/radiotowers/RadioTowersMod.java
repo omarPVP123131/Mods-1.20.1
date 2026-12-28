@@ -112,6 +112,7 @@ public class RadioTowersMod {
     private void onServerTick(ServerTickEvent.Post event) {
         RadioVoicechatPlugin.refreshRouting(event.getServer());
         ModNetworking.tickOpenScreens(event.getServer());
+        com.radiotowers.audio.AudioStreamManager.tickAutoDj(event.getServer());
     }
 
     private void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {

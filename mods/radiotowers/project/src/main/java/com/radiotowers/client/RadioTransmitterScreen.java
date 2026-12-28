@@ -53,6 +53,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private int positionSeconds = -1;
     private int durationSeconds = -1;
     private String lastError = "";
+    private List<String> requests = List.of();
     private List<StationSearchPayload.SearchEntry> searchResults = List.of();
     private String searchQuery = "";
     private int searchOffset;
@@ -88,6 +89,8 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private RadioButton enqueueAllButton;
     private RadioButton refreshButton;
     private RadioButton clearQueueButton;
+    private RadioButton approveRequestButton;
+    private RadioButton denyRequestButton;
     private RadioButton playLinkButton;
     private RadioButton enqueueLinkButton;
     private RadioButton searchLinkButton;
@@ -234,6 +237,13 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         }
 
         // Pestaña Cola (ver y cambiar cualquier canción de la cola a voluntad)
+        approveRequestButton = addRenderableWidget(new RadioButton(left + 178, top + 148, 56, 16, RadioText.tr(KEY + "queue.approve"), RadioButton.Style.SUCCESS,
+                b -> send(RadioActionPayload.Action.APPROVE_REQUEST, "")).tip(RadioText.tr(KEY + "queue.approve.tooltip")));
+        denyRequestButton = addRenderableWidget(new RadioButton(left + 236, top + 148, 56, 16, RadioText.tr(KEY + "queue.deny"), RadioButton.Style.DANGER,
+                b -> send(RadioActionPayload.Action.DENY_REQUEST, "")).tip(RadioText.tr(KEY + "queue.deny.tooltip")));
+        queueWidgets.add(approveRequestButton);
+        queueWidgets.add(denyRequestButton);
+
         clearQueueButton = addRenderableWidget(new RadioButton(left + 294, top + 148, 62, 16, RadioText.tr(KEY + "clear"), RadioButton.Style.DANGER,
                 b -> send(RadioActionPayload.Action.CLEAR_QUEUE, ""))
                 .tip(RadioText.tr(KEY + "clear.tooltip")));
@@ -348,6 +358,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         this.positionSeconds = state.positionSeconds();
         this.durationSeconds = state.durationSeconds();
         this.lastError = state.lastError() == null ? "" : state.lastError();
+        this.requests = state.requests() == null ? List.of() : List.copyOf(state.requests());
 
         if (dial != null) {
             dial.setValueExternal(state.frequency());
@@ -446,6 +457,8 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         if (clearQueueButton != null) {
             clearQueueButton.active = !queue.isEmpty();
         }
+        if (approveRequestButton != null) approveRequestButton.active = !requests.isEmpty();
+        if (denyRequestButton != null) denyRequestButton.active = !requests.isEmpty();
         for (int i = 0; i < LIST_ROWS; i++) {
             int idx = queueOffset + i;
             boolean vis = activeTab == Tab.QUEUE && idx < queue.size();
@@ -722,7 +735,13 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             String summary = queue.isEmpty()
                     ? RadioText.str(KEY + "queue.empty")
                     : RadioText.str(KEY + "queue.summary", queue.size());
-            RadioUi.text(g, font, RadioUi.trim(font, summary, 274), left + 15, top + 152, RadioUi.MUTED);
+            RadioUi.text(g, font, RadioUi.trim(font, summary, 158), left + 15, top + 152, RadioUi.MUTED);
+            if (!requests.isEmpty()) {
+                String reqText = requests.size() > 1
+                        ? RadioText.str(KEY + "queue.request", requests.get(0)) + " (+" + (requests.size() - 1) + ")"
+                        : RadioText.str(KEY + "queue.request", requests.get(0));
+                RadioUi.text(g, font, RadioUi.trim(font, reqText, 158), left + 15, top + 162, RadioUi.ACCENT);
+            }
             if (queue.isEmpty()) {
                 RadioUi.textCentered(g, font, RadioText.str(KEY + "queue.empty_title"), left + 186, top + 188, RadioUi.TEXT);
                 RadioUi.textCentered(g, font, RadioText.str(KEY + "queue.empty_hint"),

@@ -300,6 +300,49 @@ public final class RadioCommands {
                             }));
                             return 1;
                         }))
+                .then(Commands.literal("request")
+                        .then(Commands.argument("texto", StringArgumentType.greedyString())
+                                .executes(ctx -> {
+                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                    Optional<Double> tuned = RadioNetworkManager.getPlayerFrequency(player.getUUID());
+                                    if (tuned.isEmpty()) {
+                                        ctx.getSource().sendFailure(RadioText.tr("command.radiotowers.request.need_tuned"));
+                                        return 0;
+                                    }
+                                    var result = AudioStreamManager.submitRequest(
+                                            player.getName().getString(), tuned.get(),
+                                            StringArgumentType.getString(ctx, "texto"));
+                                    if (result.ok()) {
+                                        ctx.getSource().sendSuccess(() -> result.message(), false);
+                                        return 1;
+                                    }
+                                    ctx.getSource().sendFailure(result.message());
+                                    return 0;
+                                })))
+                .then(Commands.literal("requests")
+                        .requires(src -> src.hasPermission(2))
+                        .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                .executes(ctx -> requestList(ctx.getSource(), freqArg(ctx))))
+                        .then(Commands.literal("approve")
+                                .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                        .executes(ctx -> requestModerate(ctx.getSource(), freqArg(ctx), 1, true))
+                                        .then(Commands.argument("numero", IntegerArgumentType.integer(1, 16))
+                                                .executes(ctx -> requestModerate(ctx.getSource(), freqArg(ctx),
+                                                        IntegerArgumentType.getInteger(ctx, "numero"), true)))))
+                        .then(Commands.literal("deny")
+                                .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                        .executes(ctx -> requestModerate(ctx.getSource(), freqArg(ctx), 1, false))
+                                        .then(Commands.argument("numero", IntegerArgumentType.integer(1, 16))
+                                                .executes(ctx -> requestModerate(ctx.getSource(), freqArg(ctx),
+                                                        IntegerArgumentType.getInteger(ctx, "numero"), false))))))
+                .then(Commands.literal("recordfile")
+                        .requires(src -> src.hasPermission(2))
+                        .then(Commands.literal("start")
+                                .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                        .executes(ctx -> recordfileStart(ctx.getSource(), freqArg(ctx)))))
+                        .then(Commands.literal("stop")
+                                .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                        .executes(ctx -> recordfileStop(ctx.getSource(), freqArg(ctx)))))
                 .then(Commands.literal("emergency")
                         .requires(src -> src.hasPermission(2))
                         .then(Commands.argument("message", StringArgumentType.greedyString())
@@ -383,6 +426,69 @@ public final class RadioCommands {
                 AudioStreamManager.sourceOf(cleanTarget), "");
         String recordedTitle = cleanTitle;
         source.sendSuccess(() -> RadioText.cassette(RadioText.tr("command.radiotowers.record.success", recordedTitle)), false);
+        return 1;
+    }
+
+    private static int requestList(CommandSourceStack source, double freq) {
+        List<String> labels = AudioStreamManager.getPendingRequestLabels(freq);
+        if (labels.isEmpty()) {
+            source.sendSuccess(() -> radio("command.radiotowers.requests.empty", freqText(freq)), false);
+            return 0;
+        }
+        source.sendSuccess(() -> radio("command.radiotowers.requests.header", freqText(freq), labels.size()), false);
+        for (int i = 0; i < labels.size(); i++) {
+            int number = i + 1;
+            String label = labels.get(i);
+            source.sendSuccess(() -> Component.literal(" " + number + ". " + label), false);
+        }
+        return labels.size();
+    }
+
+    private static int requestModerate(CommandSourceStack source, double freq, int index, boolean approve) {
+        Optional<String> done = approve
+                ? AudioStreamManager.approveRequestAt(source.getServer(), freq, index)
+                : AudioStreamManager.denyRequestAt(freq, index);
+        if (done.isEmpty()) {
+            boolean any = !AudioStreamManager.getPendingRequestLabels(freq).isEmpty();
+            if (any) {
+                source.sendSuccess(() -> radio("command.radiotowers.request.invalid_index", index, freqText(freq)), false);
+            } else {
+                source.sendSuccess(() -> radio("command.radiotowers.requests.empty", freqText(freq)), false);
+            }
+            return 0;
+        }
+        String label = done.get();
+        source.sendSuccess(() -> radio(approve
+                ? "command.radiotowers.request.approved"
+                : "command.radiotowers.request.denied", index, label), false);
+        return 1;
+    }
+
+    private static int recordfileStart(CommandSourceStack source, double freq) {
+        Path file;
+        try {
+            file = AudioStreamManager.startRecording(freq);
+        } catch (IOException e) {
+            source.sendFailure(RadioText.tr("command.radiotowers.tools.failed", String.valueOf(e.getMessage())));
+            return 0;
+        }
+        if (file == null) {
+            source.sendFailure(RadioText.tr("command.radiotowers.recordfile.already", freqText(freq)));
+            return 0;
+        }
+        String fileName = file.getFileName().toString();
+        source.sendSuccess(() -> radio("command.radiotowers.recordfile.started", freqText(freq), fileName), false);
+        return 1;
+    }
+
+    private static int recordfileStop(CommandSourceStack source, double freq) {
+        Path file = AudioStreamManager.stopRecording(freq);
+        if (file == null) {
+            source.sendFailure(RadioText.tr("command.radiotowers.recordfile.none", freqText(freq)));
+            return 0;
+        }
+        String fileName = file.getFileName().toString();
+        source.sendSuccess(() -> radio("command.radiotowers.recordfile.stopped", fileName), false);
         return 1;
     }
 

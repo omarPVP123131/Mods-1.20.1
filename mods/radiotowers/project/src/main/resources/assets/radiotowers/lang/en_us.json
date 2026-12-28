@@ -347,5 +347,22 @@
   "screen.radiotowers.transmitter.search.results_found": "%s result(s)",
   "screen.radiotowers.transmitter.search.results": "Results for '%s'",
   "screen.radiotowers.transmitter.song.next.tooltip": "Play next",
-  "screen.radiotowers.transmitter.search_result.tooltip": "Click to play this result now"
+  "screen.radiotowers.transmitter.search_result.tooltip": "Click to play this result now",
+  "command.radiotowers.request.need_tuned": "Tune a frequency first with /radio tune <frequency>.",
+  "command.radiotowers.request.sent": "Request sent to %s. The DJ will review it.",
+  "command.radiotowers.request.full": "The request inbox of %s is full.",
+  "command.radiotowers.requests.header": "Pending requests on %s (%s):",
+  "command.radiotowers.requests.empty": "No pending requests on %s.",
+  "command.radiotowers.request.approved": "Request #%s approved: %s",
+  "command.radiotowers.request.denied": "Request #%s denied: %s",
+  "command.radiotowers.request.invalid_index": "There is no request #%s on %s.",
+  "command.radiotowers.recordfile.started": "Recording %s to %s",
+  "command.radiotowers.recordfile.stopped": "Recording saved to %s",
+  "command.radiotowers.recordfile.already": "%s is already recording.",
+  "command.radiotowers.recordfile.none": "%s is not recording.",
+  "screen.radiotowers.transmitter.queue.approve": "Approve",
+  "screen.radiotowers.transmitter.queue.deny": "Deny",
+  "screen.radiotowers.transmitter.queue.approve.tooltip": "Approve the oldest request",
+  "screen.radiotowers.transmitter.queue.deny.tooltip": "Deny the oldest request",
+  "screen.radiotowers.transmitter.queue.request": "Request: %s"
 }

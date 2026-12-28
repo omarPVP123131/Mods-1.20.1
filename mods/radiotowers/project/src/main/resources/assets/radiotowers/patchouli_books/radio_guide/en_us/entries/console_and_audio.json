@@ -27,6 +27,11 @@
       "type": "patchouli:text",
       "title": "Search, play next & playlists",
       "text": "The » button on any song or search result plays it next, right after the current track. In the Link tab, Search web now lists results (title, channel and duration): click one to play it, » to play it next, or + to queue it. Station playlists can have names: /radio playlist save <frequency> [name], and load/delete take the same optional name. You can also share playlists as files: export writes an .m3u to config/radiotowers/audio/playlists/, and import <frequency> <file> [name] reads one back."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Requests, Auto-DJ & recording",
+      "text": "Listeners can ask for songs without being operators: /radio request <song or link> sends the request to the station they are tuned to (up to 16 pending). Review them with /radio requests <frequency>, approve or deny by number with /radio requests approve|deny <frequency> [number], or use the Approve/Deny buttons on the console's Queue tab for the oldest one. With autoDjEnabled in the config, a station with nothing playing and an empty queue keeps playing its saved playlist by itself: the 'day' or 'night' named playlist when the game time matches, otherwise the default one. Operators can also capture a station to a WAV file in config/radiotowers/audio/recordings/ with /radio recordfile start|stop <frequency> (maxRecordingMinutes caps the length)."
     }
   ]
 }

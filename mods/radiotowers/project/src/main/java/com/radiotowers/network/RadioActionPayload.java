@@ -45,7 +45,9 @@ public record RadioActionPayload(
         TOGGLE_SHUFFLE,
         SEARCH_YOUTUBE,
         SEARCH_VIDEOS,
-        PLAY_NEXT_MEDIA;
+        PLAY_NEXT_MEDIA,
+        APPROVE_REQUEST,
+        DENY_REQUEST;
 
         public static final StreamCodec<ByteBuf, Action> STREAM_CODEC =
                 ByteBufCodecs.VAR_INT.map(i -> Action.values()[Math.max(0, Math.min(Action.values().length - 1, i))], Enum::ordinal);

@@ -121,7 +121,8 @@ public final class ModNetworking {
                     AudioStreamManager.getLastError(freq),
                     (int) Math.max(0, AudioStreamManager.getPositionSeconds(freq)),
                     (int) AudioStreamManager.getDurationSeconds(freq),
-                    AudioStreamManager.isShuffle(freq)
+                    AudioStreamManager.isShuffle(freq),
+                    AudioStreamManager.getPendingRequestLabels(freq)
             ));
             return;
         }
@@ -168,7 +169,8 @@ public final class ModNetworking {
                 sigOpt.isPresent() ? AudioStreamManager.getLastError(freq) : "",
                 sigOpt.isPresent() ? (int) Math.max(0, AudioStreamManager.getPositionSeconds(freq)) : 0,
                 sigOpt.isPresent() ? (int) AudioStreamManager.getDurationSeconds(freq) : -1,
-                AudioStreamManager.isShuffle(freq)
+                AudioStreamManager.isShuffle(freq),
+                sigOpt.isPresent() ? AudioStreamManager.getPendingRequestLabels(freq) : List.of()
         ));
     }
 
@@ -432,6 +434,32 @@ public final class ModNetworking {
                     String query = payload.text() == null ? "" : payload.text().trim();
                     sendMediaFeedback(player, AudioStreamManager.startImmediate(
                             player.getServer(), tx.getFrequency(), true, "ytsearch5:" + query));
+                    pushState(player);
+                }
+                case APPROVE_REQUEST -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    var approved = AudioStreamManager.approveRequestAt(player.getServer(), tx.getFrequency(), 1);
+                    if (approved.isPresent()) {
+                        player.displayClientMessage(RadioText.radio(
+                                "command.radiotowers.request.approved", 1, approved.get()), true);
+                    } else {
+                        player.displayClientMessage(RadioText.error(
+                                "command.radiotowers.requests.empty", formatFrequency(tx.getFrequency())), true);
+                    }
+                    pushState(player);
+                }
+                case DENY_REQUEST -> {
+                    RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);
+                    if (tx == null) return;
+                    var denied = AudioStreamManager.denyRequestAt(tx.getFrequency(), 1);
+                    if (denied.isPresent()) {
+                        player.displayClientMessage(RadioText.radio(
+                                "command.radiotowers.request.denied", 1, denied.get()), true);
+                    } else {
+                        player.displayClientMessage(RadioText.error(
+                                "command.radiotowers.requests.empty", formatFrequency(tx.getFrequency())), true);
+                    }
                     pushState(player);
                 }
                 case CLEAR_QUEUE -> {

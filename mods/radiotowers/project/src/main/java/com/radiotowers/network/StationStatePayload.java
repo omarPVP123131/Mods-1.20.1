@@ -30,12 +30,14 @@ public record StationStatePayload(
         String lastError,
         int positionSeconds,
         int durationSeconds,
-        boolean shuffle
+        boolean shuffle,
+        List<String> requests
 ) implements CustomPacketPayload {
 
     public enum Link { NONE, TOWER, REPEATER, DIMENSIONAL }
 
     public static final int MAX_QUEUE = 128;
+    public static final int MAX_REQUESTS = 16;
 
     public static final Type<StationStatePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(RadioTowersMod.MOD_ID, "station_state"));
@@ -62,6 +64,8 @@ public record StationStatePayload(
                 ByteBufCodecs.VAR_INT.encode(buf, p.positionSeconds);
                 ByteBufCodecs.VAR_INT.encode(buf, p.durationSeconds);
                 ByteBufCodecs.BOOL.encode(buf, p.shuffle);
+                ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(MAX_REQUESTS))
+                        .encode(buf, p.requests == null ? List.of() : p.requests);
             },
             buf -> new StationStatePayload(
                     ByteBufCodecs.DOUBLE.decode(buf),
@@ -83,7 +87,8 @@ public record StationStatePayload(
                     ByteBufCodecs.STRING_UTF8.decode(buf),
                     Math.max(-1, ByteBufCodecs.VAR_INT.decode(buf)),
                     Math.max(-1, ByteBufCodecs.VAR_INT.decode(buf)),
-                    ByteBufCodecs.BOOL.decode(buf)
+                    ByteBufCodecs.BOOL.decode(buf),
+                    ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(MAX_REQUESTS)).decode(buf)
             ));
 
     @Override

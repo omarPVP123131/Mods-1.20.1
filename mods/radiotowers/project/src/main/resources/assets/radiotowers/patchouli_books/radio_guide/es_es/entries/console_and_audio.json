@@ -27,6 +27,11 @@
       "type": "patchouli:text",
       "title": "Búsqueda, siguiente pista y playlists",
       "text": "El botón » en cualquier canción o resultado la pone a continuación, justo después de la pista actual. En la pestaña Enlace, Buscar en web ahora lista resultados (título, canal y duración): clic para reproducir, » para que suene a continuación o + para encolar. Las playlists de la estación pueden tener nombre: /radio playlist save <frecuencia> [nombre], y load/delete aceptan el mismo nombre opcional. También puedes compartirlas como archivos: export escribe un .m3u en config/radiotowers/audio/playlists/ e import <frecuencia> <archivo> [nombre] lo vuelve a cargar."
+    },
+    {
+      "type": "patchouli:text",
+      "title": "Peticiones, Auto-DJ y grabación",
+      "text": "Los oyentes pueden pedir canciones sin ser operadores: /radio request <canción o enlace> envía la petición a la estación que tienen sintonizada (hasta 16 pendientes). Revísalas con /radio requests <frecuencia> y aprueba o rechaza por número con /radio requests approve|deny <frecuencia> [número], o usa los botones Aprobar/Rechazar de la pestaña Cola de la consola para la más antigua. Con autoDjEnabled en la configuración, una estación sin nada sonando y con la cola vacía sigue su playlist guardada automáticamente: la playlist 'day' o 'night' según la hora del juego, o la predeterminada. Los operadores también pueden grabar una estación a un archivo WAV en config/radiotowers/audio/recordings/ con /radio recordfile start|stop <frecuencia> (maxRecordingMinutes limita la duración)."
     }
   ]
 }

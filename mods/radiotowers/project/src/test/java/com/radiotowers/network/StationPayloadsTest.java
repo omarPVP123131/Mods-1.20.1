@@ -32,7 +32,8 @@ class StationPayloadsTest {
                 "yt-dlp no pudo obtener el audio",
                 42,
                 212,
-                true
+                true,
+                List.of("Steve: cancion.mp3")
         );
 
         StationDirectoryPayload directory = new StationDirectoryPayload(

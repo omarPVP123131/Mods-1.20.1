@@ -3,6 +3,7 @@ package com.radiotowers.audio;
 import com.radiotowers.RadioTowersConfig;
 import com.radiotowers.RadioTowersMod;
 import com.radiotowers.radio.RadioNetworkManager;
+import com.radiotowers.radio.RadioNetworkSavedData;
 import com.radiotowers.util.RadioText;
 import com.radiotowers.voice.RadioVoicechatPlugin;
 import com.google.gson.JsonElement;
@@ -46,6 +47,10 @@ public final class AudioStreamManager {
             new YoutubeResolveCache(5 * 60_000L, System::currentTimeMillis);
     private static final Semaphore STREAM_SLOTS = new Semaphore(maxSimultaneousStreams(), true);
     private static final ConcurrentHashMap<Double, String> LAST_ERROR = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Double, List<PendingRequest>> REQUESTS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Double, RecordingSink> RECORDINGS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Double, Integer> AUTODJ_POINTER = new ConcurrentHashMap<>();
+    private static long autoDjTick;
     private static final AtomicBoolean COOKIES_WARNED = new AtomicBoolean(false);
 
     public record TrackRequest(boolean isYouTube, String target, String label) {}
@@ -197,6 +202,160 @@ public final class AudioStreamManager {
                 request.label(), formatFrequency(freq));
     }
 
+    /** Una petición de un oyente pendiente de aprobación del DJ. */
+    public record PendingRequest(String playerName, String target, long epochMillis) {}
+
+    /** Resultado de enviar una petición (mensaje listo para mostrar). */
+    public record RequestResult(boolean ok, Component message) {}
+
+    private static final int MAX_PENDING_REQUESTS = 16;
+
+    /** Envía una petición a la estación: queda en bandeja hasta que el DJ la apruebe. */
+    public static synchronized RequestResult submitRequest(String playerName, double frequency, String target) {
+        double freq = RadioNetworkManager.normalizeFreq(frequency);
+        AudioTargetValidator.Validation validation = AudioTargetValidator.validate(
+                target, AUDIO_DIR, youtubeEnabled(), genericLinksEnabled());
+        if (!validation.valid()) {
+            return new RequestResult(false, validation.errorComponent());
+        }
+        List<PendingRequest> inbox = REQUESTS.computeIfAbsent(freq, ignored -> new ArrayList<>());
+        synchronized (inbox) {
+            if (inbox.size() >= MAX_PENDING_REQUESTS) {
+                return new RequestResult(false,
+                        RadioText.tr("command.radiotowers.request.full", formatFrequency(freq)));
+            }
+            inbox.add(new PendingRequest(playerName == null ? "" : playerName, target.trim(), System.currentTimeMillis()));
+        }
+        return new RequestResult(true,
+                RadioText.tr("command.radiotowers.request.sent", formatFrequency(freq)));
+    }
+
+    /** Etiquetas "jugador: destino" de las peticiones pendientes (para consola y pantalla). */
+    public static List<String> getPendingRequestLabels(double frequency) {
+        List<PendingRequest> inbox = REQUESTS.get(RadioNetworkManager.normalizeFreq(frequency));
+        if (inbox == null) return List.of();
+        synchronized (inbox) {
+            List<String> labels = new ArrayList<>(inbox.size());
+            for (PendingRequest request : inbox) {
+                String who = request.playerName().isEmpty() ? "?" : request.playerName();
+                labels.add(truncateError(who + ": " + request.target()));
+            }
+            return List.copyOf(labels);
+        }
+    }
+
+    /** Aprueba la petición n.º index1 (1-based): la encola y devuelve su etiqueta. */
+    public static synchronized Optional<String> approveRequestAt(MinecraftServer server, double frequency, int index1) {
+        double freq = RadioNetworkManager.normalizeFreq(frequency);
+        List<PendingRequest> inbox = REQUESTS.get(freq);
+        if (inbox == null) return Optional.empty();
+        PendingRequest picked;
+        synchronized (inbox) {
+            if (index1 < 1 || index1 > inbox.size()) return Optional.empty();
+            picked = inbox.remove(index1 - 1);
+        }
+        enqueueRequests(server, freq, List.of(new TrackRequest(
+                !sourceOf(picked.target()).equals("local"), picked.target(), picked.target())));
+        return Optional.of(truncateError(picked.playerName() + ": " + picked.target()));
+    }
+
+    /** Rechaza la petición n.º index1 (1-based) y devuelve su etiqueta. */
+    public static synchronized Optional<String> denyRequestAt(double frequency, int index1) {
+        List<PendingRequest> inbox = REQUESTS.get(RadioNetworkManager.normalizeFreq(frequency));
+        if (inbox == null) return Optional.empty();
+        synchronized (inbox) {
+            if (index1 < 1 || index1 > inbox.size()) return Optional.empty();
+            PendingRequest dropped = inbox.remove(index1 - 1);
+            return Optional.of(truncateError(dropped.playerName() + ": " + dropped.target()));
+        }
+    }
+
+    /**
+     * Auto-DJ: cada ~5 s, si está activado, las estaciones sin nada sonando y con la cola
+     * vacía continúan su playlist guardada (day/night según la hora del juego o la predeterminada).
+     * Nunca interrumpe una cola puesta por un jugador.
+     */
+    public static void tickAutoDj(MinecraftServer server) {
+        if (server == null) return;
+        if (++autoDjTick % 100 != 0) return;
+        if (!autoDjEnabled()) return;
+        if (!RadioVoicechatPlugin.isAvailable()) return;
+        RadioNetworkSavedData data = RadioNetworkSavedData.get(server);
+        List<RadioNetworkSavedData.PlaylistInfo> infos = data.listPlaylists();
+        if (infos.isEmpty()) return;
+        boolean night = Math.floorMod(safeDayTime(server), 24000L) >= 12000;
+        java.util.Map<Double, List<RadioNetworkSavedData.PlaylistInfo>> byFreq = new java.util.LinkedHashMap<>();
+        for (RadioNetworkSavedData.PlaylistInfo info : infos) {
+            byFreq.computeIfAbsent(info.frequency(), ignored -> new ArrayList<>()).add(info);
+        }
+        for (java.util.Map.Entry<Double, List<RadioNetworkSavedData.PlaylistInfo>> group : byFreq.entrySet()) {
+            double freq = group.getKey();
+            if (getCurrentRequest(freq).isPresent() || !snapshotQueue(freq).isEmpty()) continue;
+            String preferred = night ? "night" : "day";
+            RadioNetworkSavedData.PlaylistInfo chosen = null;
+            for (RadioNetworkSavedData.PlaylistInfo info : group.getValue()) {
+                if (info.name().equalsIgnoreCase(preferred)) {
+                    chosen = info;
+                    break;
+                }
+            }
+            if (chosen == null) {
+                for (RadioNetworkSavedData.PlaylistInfo info : group.getValue()) {
+                    if (info.name().isEmpty()) {
+                        chosen = info;
+                        break;
+                    }
+                }
+            }
+            if (chosen == null) continue;
+            var tracks = data.getPlaylist(freq, chosen.name());
+            if (tracks.isEmpty()) continue;
+            int pointer = AUTODJ_POINTER.getOrDefault(freq, 0);
+            var entry = tracks.get(Math.floorMod(pointer, tracks.size()));
+            AUTODJ_POINTER.put(freq, pointer + 1);
+            enqueueRequests(server, freq, List.of(new TrackRequest(
+                    !sourceOf(entry.target()).equals("local"), entry.target(), entry.label())));
+        }
+    }
+
+    private static long safeDayTime(MinecraftServer server) {
+        try {
+            return server.overworld().getDayTime();
+        } catch (RuntimeException e) {
+            return 0L;
+        }
+    }
+
+    /** Empieza a grabar el PCM de la frecuencia a un WAV en audio/recordings/ (null si ya graba). */
+    public static synchronized Path startRecording(double frequency) throws IOException {
+        double freq = RadioNetworkManager.normalizeFreq(frequency);
+        if (RECORDINGS.containsKey(freq)) return null;
+        String stamp = java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
+                .format(java.time.LocalDateTime.now());
+        Path file = AUDIO_DIR.resolve("recordings")
+                .resolve("radio_" + String.format(Locale.ROOT, "%.1f", freq) + "_" + stamp + ".wav");
+        RecordingSink sink = new RecordingSink(file, maxRecordingMillis());
+        RECORDINGS.put(freq, sink);
+        return file;
+    }
+
+    /** Detiene la grabación de la frecuencia y devuelve el archivo (null si no grababa). */
+    public static synchronized Path stopRecording(double frequency) {
+        RecordingSink sink = RECORDINGS.remove(RadioNetworkManager.normalizeFreq(frequency));
+        if (sink == null) return null;
+        sink.close();
+        return sink.file();
+    }
+
+    public static boolean isRecording(double frequency) {
+        return RECORDINGS.containsKey(RadioNetworkManager.normalizeFreq(frequency));
+    }
+
+    private static void captureFrame(double frequency, short[] frame, int count) {
+        RecordingSink sink = RECORDINGS.get(RadioNetworkManager.normalizeFreq(frequency));
+        if (sink != null) sink.write(frame, count);
+    }
+
     private static String truncateError(String message) {
         if (message == null) return "";
         String clean = message.replace('\n', ' ').replace('\r', ' ').strip();
@@ -254,6 +413,24 @@ public final class AudioStreamManager {
         }
         if (seconds <= 0) return 0;
         return Math.max(1, Math.round(seconds * (SAMPLE_RATE / (double) FrameAssembler.FRAME_SAMPLES)));
+    }
+
+    private static boolean autoDjEnabled() {
+        try {
+            return RadioTowersConfig.AUTO_DJ_ENABLED.get();
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    private static long maxRecordingMillis() {
+        int minutes;
+        try {
+            minutes = RadioTowersConfig.MAX_RECORDING_MINUTES.get();
+        } catch (RuntimeException ignored) {
+            minutes = 15;
+        }
+        return Math.max(1, minutes) * 60_000L;
     }
 
     /** FFmpeg disponible (con caché tras el primer chequeo) o null si no se puede usar. */
@@ -421,6 +598,8 @@ public final class AudioStreamManager {
     public static synchronized void stopAll() {
         ENGINE.stopAll();
         DUCKING.clear();
+        for (RecordingSink sink : RECORDINGS.values()) sink.close();
+        RECORDINGS.clear();
     }
 
     private static TrackRequest makeRequest(boolean youtube, String target) {
@@ -637,6 +816,7 @@ public final class AudioStreamManager {
             if (stream.hasPendingSeek()) continue;
             offset += count;
             stream.positionSamples = offset;
+            captureFrame(stream.frequency, faded, count);
             RadioVoicechatPlugin.broadcastOpusFrame(server, stream.frequency, opus);
         }
     }
@@ -811,6 +991,7 @@ public final class AudioStreamManager {
                     }
                     if (!stream.running.get() || stream.hasPendingSeek()) break;
 
+                    captureFrame(stream.frequency, faded, faded.length);
                     RadioVoicechatPlugin.broadcastOpusFrame(server, stream.frequency, opus);
                     positionSamples += FrameAssembler.FRAME_SAMPLES;
                     stream.positionSamples = positionSamples;
@@ -1148,6 +1329,117 @@ public final class AudioStreamManager {
 
     private static void destroyProcess(Process process) {
         if (process != null && process.isAlive()) process.destroyForcibly();
+    }
+
+    /** Escribe el PCM (post-ducking) de una frecuencia a un WAV listo para compartir. */
+    static final class RecordingSink {
+        private final Path file;
+        private final long deadlineMillis;
+        private final java.io.BufferedOutputStream out;
+        private long dataBytes;
+        private boolean closed;
+
+        RecordingSink(Path file, long maxMillis) throws IOException {
+            this.file = file;
+            this.deadlineMillis = System.currentTimeMillis() + Math.max(1_000L, maxMillis);
+            if (file.getParent() != null) Files.createDirectories(file.getParent());
+            this.out = new java.io.BufferedOutputStream(Files.newOutputStream(file), 64 * 1024);
+            out.write(wavHeader(0));
+            out.flush();
+        }
+
+        Path file() {
+            return file;
+        }
+
+        synchronized void write(short[] frame, int count) {
+            if (closed) return;
+            if (System.currentTimeMillis() >= deadlineMillis) {
+                close();
+                return;
+            }
+            int samples = Math.max(0, Math.min(count, frame.length));
+            if (samples == 0) return;
+            byte[] bytes = new byte[samples * 2];
+            for (int i = 0; i < samples; i++) {
+                int value = frame[i] & 0xFFFF;
+                bytes[i * 2] = (byte) value;
+                bytes[i * 2 + 1] = (byte) (value >> 8);
+            }
+            try {
+                out.write(bytes);
+                dataBytes += bytes.length;
+            } catch (IOException e) {
+                RadioTowersMod.LOGGER.error("Error grabando {}: {}", file, e.getMessage());
+                closeQuietly();
+            }
+        }
+
+        synchronized void close() {
+            if (closed) return;
+            closed = true;
+            try {
+                out.close();
+            } catch (IOException ignored) {
+            }
+            patchHeader();
+        }
+
+        private void closeQuietly() {
+            closed = true;
+            try {
+                out.close();
+            } catch (IOException ignored) {
+            }
+        }
+
+        private void patchHeader() {
+            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+                raf.seek(4);
+                raf.write(intLeBytes((int) Math.min(Integer.MAX_VALUE, 36 + dataBytes)));
+                raf.seek(40);
+                raf.write(intLeBytes((int) Math.min(Integer.MAX_VALUE, dataBytes)));
+            } catch (IOException e) {
+                RadioTowersMod.LOGGER.warn("No se pudo cerrar la cabecera WAV de {}: {}", file, e.getMessage());
+            }
+        }
+
+        private static byte[] wavHeader(long dataSize) {
+            byte[] header = new byte[44];
+            putAscii(header, 0, "RIFF");
+            putIntLe(header, 4, (int) (36 + dataSize));
+            putAscii(header, 8, "WAVE");
+            putAscii(header, 12, "fmt ");
+            putIntLe(header, 16, 16);
+            putShortLe(header, 20, 1);
+            putShortLe(header, 22, 1);
+            putIntLe(header, 24, SAMPLE_RATE);
+            putIntLe(header, 28, SAMPLE_RATE * 2);
+            putShortLe(header, 32, 2);
+            putShortLe(header, 34, 16);
+            putAscii(header, 36, "data");
+            putIntLe(header, 40, (int) dataSize);
+            return header;
+        }
+
+        private static byte[] intLeBytes(int value) {
+            return new byte[]{
+                    (byte) value, (byte) (value >> 8), (byte) (value >> 16), (byte) (value >> 24)};
+        }
+
+        private static void putAscii(byte[] target, int offset, String text) {
+            for (int i = 0; i < text.length(); i++) target[offset + i] = (byte) text.charAt(i);
+        }
+
+        private static void putIntLe(byte[] target, int offset, int value) {
+            byte[] bytes = intLeBytes(value);
+            System.arraycopy(bytes, 0, target, offset, 4);
+        }
+
+        private static void putShortLe(byte[] target, int offset, int value) {
+            target[offset] = (byte) value;
+            target[offset + 1] = (byte) (value >> 8);
+        }
     }
 
     private static final class ActiveStream implements RadioAudioEngine.PlaybackHandle {
