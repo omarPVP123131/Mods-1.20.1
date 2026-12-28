@@ -9,7 +9,7 @@ public final class MonoResampler {
     private MonoResampler() {}
 
     public static short[] resample(short[] interleaved, int channels, int inputRate) {
-        if (channels < 1 || inputRate < 1 || interleaved.length == 0) return new short[0];
+        if (channels < 1 || inputRate < 1 || interleaved == null || interleaved.length == 0) return new short[0];
         int frames = interleaved.length / channels;
         if (frames == 0) return new short[0];
         short[] mono = new short[frames];
@@ -22,7 +22,8 @@ public final class MonoResampler {
         }
         if (inputRate == OUTPUT_RATE) return mono;
 
-        int outputFrames = Math.max(1, (int) Math.round((double) frames * OUTPUT_RATE / inputRate));
+        long requestedFrames = Math.round((double) frames * OUTPUT_RATE / inputRate);
+        int outputFrames = (int) Math.max(1, Math.min(requestedFrames, 4_194_304L));
         short[] output = new short[outputFrames];
         double step = (double) inputRate / OUTPUT_RATE;
         for (int i = 0; i < outputFrames; i++) {

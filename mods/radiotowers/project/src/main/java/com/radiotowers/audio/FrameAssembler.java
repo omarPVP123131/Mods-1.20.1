@@ -9,10 +9,14 @@ public final class FrameAssembler {
     private int size;
 
     public List<short[]> add(short[] samples) {
-        return add(samples, 0, samples.length);
+        return samples == null ? List.of() : add(samples, 0, samples.length);
     }
 
     public List<short[]> add(short[] samples, int offset, int length) {
+        if (samples == null) {
+            if (offset == 0 && length == 0) return List.of();
+            throw new IndexOutOfBoundsException("samples is null");
+        }
         if (offset < 0 || length < 0 || offset + length > samples.length) {
             throw new IndexOutOfBoundsException("Invalid audio sample range");
         }

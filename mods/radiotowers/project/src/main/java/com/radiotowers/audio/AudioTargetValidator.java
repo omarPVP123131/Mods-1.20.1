@@ -95,40 +95,115 @@ public final class AudioTargetValidator {
         if (lower.startsWith("[") && lower.endsWith("]")) lower = lower.substring(1, lower.length() - 1);
         if (lower.equals("localhost") || lower.endsWith(".localhost") || lower.endsWith(".local")) return true;
         if (lower.equals("::1") || lower.equals("::")) return true;
-        if (lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe8") || lower.startsWith("fe9")
-                || lower.startsWith("fea") || lower.startsWith("feb")) return true;
-        int[] ipv4 = parseIpv4(literalHost(host));
-        if (ipv4 != null) {
-            int a = ipv4[0], b = ipv4[1];
-            if (a == 0 || a == 10 || a == 127) return true;
-            if (a == 172 && b >= 16 && b <= 31) return true;
-            if (a == 192 && b == 168) return true;
-            if (a == 169 && b == 254) return true;
-            if (a == 100 && b >= 64 && b <= 127) return true;
-        }
-        return false;
-    }
-
-    private static String literalHost(String host) {
-        String trimmed = host.trim();
-        if (trimmed.startsWith("[") && trimmed.endsWith("]")) return trimmed.substring(1, trimmed.length() - 1);
-        return trimmed;
-    }
-
-    private static int[] parseIpv4(String host) {
-        String[] parts = host.split("\\.", -1);
-        if (parts.length != 4) return null;
-        int[] values = new int[4];
-        for (int i = 0; i < 4; i++) {
-            String part = parts[i];
-            if (part.isEmpty() || part.length() > 3) return null;
-            for (int j = 0; j < part.length(); j++) {
-                if (!Character.isDigit(part.charAt(j))) return null;
+        if (lower.contains(":")) {
+            // Prefijos ULA/link-local solo para literales IPv6 (no dominios tipo fdroid.org).
+            if (lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe8") || lower.startsWith("fe9")
+                    || lower.startsWith("fea") || lower.startsWith("feb")) return true;
+            int[] embedded = embeddedIpv4(lower);
+            if (embedded != null && isPrivateIpv4(embedded)) return true;
+            if (looksLikeIpLiteral(lower)) {
+                try {
+                    var addr = java.net.InetAddress.getByName(lower);
+                    if (addr.isLoopbackAddress() || addr.isLinkLocalAddress() || addr.isSiteLocalAddress()) return true;
+                } catch (Exception ignored) {
+                    // Literal no parseable: lo bloqueable ya quedo cubierto arriba.
+                }
             }
-            values[i] = Integer.parseInt(part);
-            if (values[i] > 255) return null;
+            return false;
         }
-        return values;
+        int[] ipv4 = parseIpv4Literal(lower);
+        return ipv4 != null && isPrivateIpv4(ipv4);
+    }
+
+    private static boolean isPrivateIpv4(int[] ipv4) {
+        int a = ipv4[0], b = ipv4[1];
+        if (a == 0 || a == 10 || a == 127) return true;
+        if (a == 172 && b >= 16 && b <= 31) return true;
+        if (a == 192 && b == 168) return true;
+        if (a == 169 && b == 254) return true;
+        return a == 100 && b >= 64 && b <= 127;
+    }
+
+    /** IPv4 embebido en literales mapeados/compatibles (::ffff:a.b.c.d, ::ffff:7f00:1, ::a.b.c.d). */
+    private static int[] embeddedIpv4(String ipv6) {
+        if (!ipv6.startsWith("::ffff:") && !ipv6.startsWith("::")) return null;
+        int lastColon = ipv6.lastIndexOf(':');
+        String tail = ipv6.substring(lastColon + 1);
+        int[] dotted = parseIpv4Literal(tail);
+        if (dotted != null) return dotted;
+        int prevColon = ipv6.lastIndexOf(':', lastColon - 1);
+        if (prevColon < 0) return null;
+        String hi = ipv6.substring(prevColon + 1, lastColon);
+        try {
+            int h = Integer.parseInt(hi, 16);
+            int l = Integer.parseInt(tail, 16);
+            if (h < 0 || h > 0xFFFF || l < 0 || l > 0xFFFF) return null;
+            return new int[]{h >> 8, h & 0xFF, l >> 8, l & 0xFF};
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static boolean looksLikeIpLiteral(String host) {
+        for (int i = 0; i < host.length(); i++) {
+            char c = host.charAt(i);
+            boolean ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || c == ':' || c == '.' || c == '%';
+            if (!ok) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Parsea un literal IPv4 estilo inet_aton: 1-4 partes (decimal, octal con 0 inicial
+     * o hex con 0x) para bloquear tambien 127.1, 2130706433 y 0x7f000001.
+     */
+    private static int[] parseIpv4Literal(String host) {
+        String[] parts = host.split("\\.", -1);
+        if (parts.length > 4) return null;
+        long[] values = new long[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            values[i] = parseIpv4Part(parts[i]);
+            if (values[i] < 0) return null;
+        }
+        long address;
+        switch (parts.length) {
+            case 1 -> {
+                if (values[0] > 0xFFFF_FFFFL) return null;
+                address = values[0];
+            }
+            case 2 -> {
+                if (values[0] > 255 || values[1] > 0xFF_FFFFL) return null;
+                address = (values[0] << 24) | values[1];
+            }
+            case 3 -> {
+                if (values[0] > 255 || values[1] > 255 || values[2] > 0xFFFFL) return null;
+                address = (values[0] << 24) | (values[1] << 16) | values[2];
+            }
+            default -> {
+                for (long v : values) if (v > 255) return null;
+                address = (values[0] << 24) | (values[1] << 16) | (values[2] << 8) | values[3];
+            }
+        }
+        return new int[]{(int) (address >> 24) & 0xFF, (int) (address >> 16) & 0xFF,
+                (int) (address >> 8) & 0xFF, (int) address & 0xFF};
+    }
+
+    private static long parseIpv4Part(String part) {
+        if (part.isEmpty() || part.length() > 12) return -1;
+        try {
+            if (part.length() > 2 && (part.startsWith("0x") || part.startsWith("0X"))) {
+                return Long.parseLong(part.substring(2), 16);
+            }
+            if (part.length() > 1 && part.charAt(0) == '0') {
+                return Long.parseLong(part, 8);
+            }
+            for (int i = 0; i < part.length(); i++) {
+                if (!Character.isDigit(part.charAt(i))) return -1;
+            }
+            return Long.parseLong(part, 10);
+        } catch (NumberFormatException ex) {
+            return -1;
+        }
     }
 
     /** Compatibilidad: {@code allowYoutube} habilita YouTube y enlaces genéricos a la vez. */

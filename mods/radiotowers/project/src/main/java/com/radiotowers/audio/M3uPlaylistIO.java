@@ -47,7 +47,13 @@ public final class M3uPlaylistIO {
                     pendingLabel = comma >= 0 ? clean.substring(comma + 1).strip() : "";
                     continue;
                 }
-                if (clean.startsWith("#")) continue;
+                if (clean.startsWith("#")) {
+                    // Comentario habitual de M3U, salvo que parezca un destino (un archivo
+                    // cuyo nombre empieza por '#', una URL o una busqueda): ahi es una pista.
+                    boolean looksLikeTrack = AudioTargetValidator.isLocalAudioName(clean)
+                            || clean.contains("://") || AudioTargetValidator.isSearchTarget(clean);
+                    if (!looksLikeTrack) continue;
+                }
                 if (clean.length() > AudioTargetValidator.MAX_TARGET_LENGTH) {
                     pendingLabel = "";
                     continue;

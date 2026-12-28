@@ -55,7 +55,7 @@ public final class YtDlpJsonParser {
         JsonElement root;
         try {
             root = JsonParser.parseString(json == null ? "" : json);
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | StackOverflowError ex) {
             return List.of();
         }
         JsonArray array = null;
@@ -92,7 +92,7 @@ public final class YtDlpJsonParser {
         JsonElement parsed;
         try {
             parsed = JsonParser.parseString(json == null ? "" : json);
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | StackOverflowError ex) {
             throw new IOException("yt-dlp devolvió una respuesta no válida.", ex);
         }
         if (!parsed.isJsonObject()) {

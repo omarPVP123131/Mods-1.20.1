@@ -22,7 +22,7 @@ public final class FadeEnvelope {
         if (frame == null || fadeFrames <= 0) return;
         double gain = 1.0;
         if (frameIndex < fadeFrames) {
-            gain = Math.min(gain, (frameIndex + 1) / (double) fadeFrames);
+            gain = Math.min(gain, Math.max(0.0, (frameIndex + 1) / (double) fadeFrames));
         }
         if (totalFrames > 0) {
             long remaining = totalFrames - frameIndex;
