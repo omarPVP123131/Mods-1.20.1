@@ -37,15 +37,18 @@ import java.util.List;
 public class RadioTransmitterBlock extends BaseEntityBlock {
     public static final MapCodec<RadioTransmitterBlock> CODEC = simpleCodec(RadioTransmitterBlock::new);
     public static final BooleanProperty POWERED = BooleanProperty.create("powered");
+    public static final BooleanProperty PLAYING = BooleanProperty.create("playing");
 
     public RadioTransmitterBlock(Properties properties) {
         super(properties);
-        this.registerDefaultState(this.stateDefinition.any().setValue(POWERED, false));
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(POWERED, false)
+                .setValue(PLAYING, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(POWERED);
+        builder.add(POWERED, PLAYING);
     }
 
     @Override

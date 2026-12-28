@@ -6,6 +6,7 @@ import com.radiotowers.item.DimensionalSynthesizerItem;
 import com.radiotowers.item.PortableRadioItem;
 import com.radiotowers.item.RadioManualItem;
 import com.radiotowers.item.RequestTicketItem;
+import com.radiotowers.item.TowerMeterItem;
 import com.radiotowers.item.RemoteControlItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -45,4 +46,6 @@ public class ModItems {
             () -> new RadioManualItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> REQUEST_TICKET = ITEMS.register("request_ticket",
             () -> new RequestTicketItem(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));
+    public static final DeferredItem<Item> TOWER_METER = ITEMS.register("tower_meter",
+            () -> new TowerMeterItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
 }

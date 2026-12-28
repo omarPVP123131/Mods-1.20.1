@@ -1,9 +1,15 @@
 {
   "variants": {
-    "powered=false": {
+    "powered=false,playing=false": {
       "model": "radiotowers:block/radio_transmitter"
     },
-    "powered=true": {
+    "powered=false,playing=true": {
+      "model": "radiotowers:block/radio_transmitter"
+    },
+    "powered=true,playing=false": {
+      "model": "radiotowers:block/radio_transmitter_idle"
+    },
+    "powered=true,playing=true": {
       "model": "radiotowers:block/radio_transmitter_on"
     }
   }

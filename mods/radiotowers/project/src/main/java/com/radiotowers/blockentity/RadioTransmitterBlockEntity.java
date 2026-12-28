@@ -1,6 +1,7 @@
 package com.radiotowers.blockentity;
 
 import com.radiotowers.RadioTowersConfig;
+import com.radiotowers.audio.AudioStreamManager;
 import com.radiotowers.block.RadioTransmitterBlock;
 import com.radiotowers.radio.RadioNetworkManager;
 import com.radiotowers.registry.ModBlockEntities;
@@ -158,9 +159,21 @@ public class RadioTransmitterBlockEntity extends BlockEntity {
     private void syncBlockState() {
         if (this.level != null && !this.level.isClientSide) {
             BlockState state = getBlockState();
+            boolean dirty = false;
             if (state.hasProperty(RadioTransmitterBlock.POWERED)
                     && state.getValue(RadioTransmitterBlock.POWERED) != this.powered) {
-                this.level.setBlock(this.worldPosition, state.setValue(RadioTransmitterBlock.POWERED, this.powered), 3);
+                state = state.setValue(RadioTransmitterBlock.POWERED, this.powered);
+                dirty = true;
+            }
+            boolean playing = this.powered
+                    && AudioStreamManager.getCurrentRequest(this.frequency).isPresent();
+            if (state.hasProperty(RadioTransmitterBlock.PLAYING)
+                    && state.getValue(RadioTransmitterBlock.PLAYING) != playing) {
+                state = state.setValue(RadioTransmitterBlock.PLAYING, playing);
+                dirty = true;
+            }
+            if (dirty) {
+                this.level.setBlock(this.worldPosition, state, 3);
             }
         }
     }
