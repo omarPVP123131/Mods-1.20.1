@@ -1,6 +1,7 @@
 package com.radiotowers.client;
 
 import com.radiotowers.RadioTowersMod;
+import com.radiotowers.item.CassetteTapeItem;
 import com.radiotowers.network.StationStatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -26,6 +27,7 @@ public final class RadioHud {
     @EventBusSubscriber(modid = RadioTowersMod.MOD_ID, value = Dist.CLIENT)
     public static class Handler {
         private static final long MAX_STATE_AGE_MS = 6_000;
+        private static long lastVolumeAdjustMs;
 
         @SubscribeEvent
         public static void onRenderGui(RenderGuiEvent.Post event) {
@@ -55,11 +57,16 @@ public final class RadioHud {
             g.fill(x + 6, y + 5, x + 6 + chipW, y + 16, 0xFF3A2A12);
             g.drawString(font, freq, x + 11, y + 6, 0xFFFFB454);
             int titleX = x + 12 + chipW;
-            String current = font.plainSubstrByWidth(state.current(), Math.max(20, x + panelW - 30 - titleX));
+
+            long now = System.currentTimeMillis();
+            boolean showVolume = state.volume() < 100 || now - lastVolumeAdjustMs < 2_000;
+            String volText = state.volume() + "%";
+            int rightReserve = 30 + (showVolume ? font.width(volText) + 6 : 0);
+            String current = RadioUi.trim(font, state.current(),
+                    Math.max(20, x + panelW - rightReserve - titleX));
             g.drawString(font, current, titleX, y + 6, 0xFFE8EEF4);
 
-            if (state.volume() < 100) {
-                String volText = state.volume() + "%";
+            if (showVolume) {
                 g.drawString(font, volText, x + panelW - 26 - font.width(volText), y + 6, 0xFF8FA3B8);
             }
 
@@ -69,6 +76,9 @@ public final class RadioHud {
             }
 
             if (state.durationSeconds() > 0) {
+                String timeText = CassetteTapeItem.formatDuration(state.positionSeconds())
+                        + " / " + CassetteTapeItem.formatDuration(state.durationSeconds());
+                g.drawString(font, timeText, x + panelW - 8 - font.width(timeText), y + 19, 0xFF8FA3B8);
                 int barX = x + 8;
                 int barY = y + panelH - 8;
                 int barW = panelW - 16;
@@ -86,6 +96,7 @@ public final class RadioHud {
             if (mc.player == null || mc.screen != null) return;
             StationStatePayload state = ClientScreenOpener.lastHudState();
             if (state == null || !state.powered()) return;
+            if (state.current() == null || state.current().isBlank()) return;
             if (System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() > MAX_STATE_AGE_MS) return;
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
@@ -101,6 +112,7 @@ public final class RadioHud {
             PacketDistributor.sendToServer(new RadioActionPayload(
                     RadioActionPayload.Action.UPDATE_PORTABLE, BlockPos.ZERO,
                     state.frequency(), state.powered(), volume, ""));
+            lastVolumeAdjustMs = System.currentTimeMillis();
             event.setCanceled(true);
         }
     }

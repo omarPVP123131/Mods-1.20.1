@@ -79,7 +79,7 @@ public class CassetteRecorderBlock extends BaseEntityBlock {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
         if (recorder.isRecording()) {
-            player.displayClientMessage(RadioText.radio("message.radiotowers.recorder.already"), true);
+            finishRecording(level, pos, state, recorder, player);
             return ItemInteractionResult.SUCCESS;
         }
         Optional<Double> freqOpt = findStationFrequency(player, level);
@@ -118,6 +118,14 @@ public class CassetteRecorderBlock extends BaseEntityBlock {
             player.displayClientMessage(RadioText.error("message.radiotowers.recorder.need_cassette"), true);
             return InteractionResult.SUCCESS;
         }
+        finishRecording(level, pos, state, recorder, player);
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Para la grabación en curso y escribe la pista en el casete de la mano principal. */
+    private static void finishRecording(Level level, BlockPos pos, BlockState state,
+                                        CassetteRecorderBlockEntity recorder, Player player) {
+        ItemStack held = player.getMainHandItem();
         long seconds = Math.max(1, (System.currentTimeMillis() - recorder.getStartMillis()) / 1000);
         long cap = maxRecordingSeconds();
         if (seconds > cap) seconds = cap;
@@ -128,7 +136,6 @@ public class CassetteRecorderBlock extends BaseEntityBlock {
         playClick(level, pos);
         player.displayClientMessage(RadioText.radio("message.radiotowers.recorder.stopped",
                 CassetteTapeItem.formatDuration(seconds), label), true);
-        return InteractionResult.SUCCESS;
     }
 
     /** Estación del jugador sintonizado; si no, el transmisor guardado más cercano (≤48 bloques). */
