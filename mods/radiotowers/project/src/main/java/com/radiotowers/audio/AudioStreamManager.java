@@ -236,6 +236,75 @@ public final class AudioStreamManager {
         }
     }
 
+    private static boolean loudnormEnabled() {
+        try {
+            return RadioTowersConfig.NORMALIZE_LOUDNESS.get();
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    /** Frames de fundido (20 ms cada uno) según fadeSeconds; 0 = desactivado. */
+    private static long fadeFrames() {
+        double seconds;
+        try {
+            seconds = RadioTowersConfig.FADE_SECONDS.get();
+        } catch (RuntimeException ignored) {
+            seconds = 0;
+        }
+        if (seconds <= 0) return 0;
+        return Math.max(1, Math.round(seconds * (SAMPLE_RATE / (double) FrameAssembler.FRAME_SAMPLES)));
+    }
+
+    /** FFmpeg disponible (con caché tras el primer chequeo) o null si no se puede usar. */
+    private static String tryEnsureFfmpeg() {
+        try {
+            return YoutubeTools.ensureFfmpegAvailable();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Duración de un archivo local en muestras de 48 kHz (cabecera de FFmpeg), o -1 si no se puede saber. */
+    private static long probeDurationSamples(String ffmpeg, Path file) {
+        Process process = null;
+        try {
+            process = new ProcessBuilder(ffmpeg, "-nostdin", "-i", file.toAbsolutePath().toString())
+                    .redirectErrorStream(true)
+                    .start();
+            CompletableFuture<String> output = collectOutput(process.getInputStream());
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                output.cancel(true);
+                return -1;
+            }
+            String text = output.join();
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("Duration: (\\d+):(\\d{2}):(\\d{2})(?:\\.(\\d+))?").matcher(text);
+            if (!matcher.find()) return -1;
+            long seconds = Long.parseLong(matcher.group(1)) * 3600
+                    + Long.parseLong(matcher.group(2)) * 60
+                    + Long.parseLong(matcher.group(3));
+            long samples = seconds * SAMPLE_RATE;
+            String fraction = matcher.group(4);
+            if (fraction != null && !fraction.isEmpty()) {
+                long hundredths = Long.parseLong((fraction + "00").substring(0, 2));
+                samples += hundredths * (SAMPLE_RATE / 100);
+            }
+            return samples;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            if (process != null) destroyProcess(process);
+            return -1;
+        } catch (Exception e) {
+            if (process != null) destroyProcess(process);
+            return -1;
+        }
+    }
+
     private static String plain(String key, Object... args) {
         return RadioText.str(key, args);
     }
@@ -466,27 +535,19 @@ public final class AudioStreamManager {
                 AudioTargetValidator.Validation validation = AudioTargetValidator.validate(track.target(), AUDIO_DIR, false, false);
                 if (!validation.valid()) throw new IOException(validation.errorComponent().getString());
                 Path localFile = validation.file();
-                String ext = AudioTargetValidator.extensionOf(localFile.getFileName().toString());
-                if (FFMPEG_LOCAL_EXTENSIONS.contains(ext)) {
+                // Streaming por FFmpeg siempre que esté disponible (memoria baja, seek uniforme
+                // y Opus-en-.ogg sin problema); el decoder nativo queda para servidores sin FFmpeg.
+                String ffmpeg = tryEnsureFfmpeg();
+                if (ffmpeg != null) {
+                    long probed = probeDurationSamples(ffmpeg, localFile);
+                    if (probed > 0) stream.durationSamples = probed;
                     pumpLocalFfmpeg(server, stream, localFile, encoder);
                 } else {
-                    try {
-                        DecodedAudio decoded = AudioFileDecoder.decode(localFile);
-                        short[] mono = MonoResampler.resample(decoded.samples(), decoded.channels(), decoded.sampleRate());
-                        if (mono.length == 0) throw new IOException("El archivo no contiene audio decodificable.");
-                        stream.durationSamples = mono.length;
-                        pumpSamples(server, stream, mono, encoder);
-                    } catch (IOException nativeFailure) {
-                        if (!stream.running.get()) throw nativeFailure;
-                        // MP3/WAV/OGG nativos primero; si el decoder no puede con el archivo
-                        // (p. ej. Opus dentro de un .ogg), se reintenta en streaming con FFmpeg.
-                        try {
-                            pumpLocalFfmpeg(server, stream, localFile, encoder);
-                        } catch (IOException ffmpegFailure) {
-                            nativeFailure.addSuppressed(ffmpegFailure);
-                            throw nativeFailure;
-                        }
-                    }
+                    DecodedAudio decoded = AudioFileDecoder.decode(localFile);
+                    short[] mono = MonoResampler.resample(decoded.samples(), decoded.channels(), decoded.sampleRate());
+                    if (mono.length == 0) throw new IOException("El archivo no contiene audio decodificable.");
+                    stream.durationSamples = mono.length;
+                    pumpSamples(server, stream, mono, encoder);
                 }
             }
             advanceQueue = stream.running.get();
@@ -522,6 +583,8 @@ public final class AudioStreamManager {
         FramePacer pacer = new FramePacer();
         boolean resetPacer = true;
         int offset = 0;
+        long frameIndex = 0;
+        long totalFrames = (samples.length + (long) FrameAssembler.FRAME_SAMPLES - 1) / FrameAssembler.FRAME_SAMPLES;
         while (stream.running.get()) {
             if (stream.isPausedAndNoSeek()) {
                 RadioVoicechatPlugin.flushFrequency(stream.frequency);
@@ -546,8 +609,15 @@ public final class AudioStreamManager {
             short[] frame = new short[FrameAssembler.FRAME_SAMPLES];
             int count = Math.min(frame.length, samples.length - offset);
             System.arraycopy(samples, offset, frame, 0, count);
-            applyDucking(frame, stream.frequency);
-            byte[] opus = encoder.encode(frame);
+            short[] faded = frame;
+            long fade = fadeFrames();
+            if (fade > 0) {
+                faded = frame.clone();
+                FadeEnvelope.apply(faded, frameIndex, totalFrames, fade);
+            }
+            frameIndex++;
+            applyDucking(faded, stream.frequency);
+            byte[] opus = encoder.encode(faded);
             if (resetPacer) {
                 pacer.reset();
                 resetPacer = false;
@@ -560,7 +630,7 @@ public final class AudioStreamManager {
                 resetPacer = true;
                 if (!stream.awaitPlayback()) return;
                 if (stream.hasPendingSeek()) continue;
-                opus = encoder.encode(frame);
+                opus = encoder.encode(faded);
                 pacer.reset();
             }
             if (!stream.running.get()) return;
@@ -587,7 +657,12 @@ public final class AudioStreamManager {
             }
             command.addAll(List.of(
                     "-i", absolutePath,
-                    "-vn", "-sn", "-dn",
+                    "-vn", "-sn", "-dn"
+            ));
+            if (loudnormEnabled()) {
+                command.addAll(List.of("-af", "loudnorm=I=-16:TP=-1.5:LRA=11"));
+            }
+            command.addAll(List.of(
                     "-f", "s16le",
                     "-ar", String.valueOf(SAMPLE_RATE),
                     "-ac", "1",
@@ -626,7 +701,12 @@ public final class AudioStreamManager {
             command.addAll(List.of(
                     "-headers", media.httpHeaders(),
                     "-i", media.url(),
-                    "-vn", "-sn", "-dn",
+                    "-vn", "-sn", "-dn"
+            ));
+            if (loudnormEnabled()) {
+                command.addAll(List.of("-af", "loudnorm=I=-16:TP=-1.5:LRA=11"));
+            }
+            command.addAll(List.of(
                     "-f", "s16le",
                     "-ar", String.valueOf(SAMPLE_RATE),
                     "-ac", "1",
@@ -684,6 +764,10 @@ public final class AudioStreamManager {
                 }
 
                 boolean resetPacer = true;
+                long fadeFrameIndex = 0;
+                long fadeTotalFrames = stream.durationSamples > 0
+                        ? (stream.durationSamples + FrameAssembler.FRAME_SAMPLES - 1) / FrameAssembler.FRAME_SAMPLES
+                        : -1;
                 while (stream.running.get()) {
                     if (stream.isPausedAndNoSeek()) {
                         RadioVoicechatPlugin.flushFrequency(stream.frequency);
@@ -700,8 +784,15 @@ public final class AudioStreamManager {
                         continue;
                     }
 
-                    applyDucking(frame, stream.frequency);
-                    byte[] opus = encoder.encode(frame);
+                    short[] faded = frame;
+                    long fade = fadeFrames();
+                    if (fade > 0) {
+                        faded = frame.clone();
+                        FadeEnvelope.apply(faded, fadeFrameIndex, fadeTotalFrames, fade);
+                    }
+                    fadeFrameIndex++;
+                    applyDucking(faded, stream.frequency);
+                    byte[] opus = encoder.encode(faded);
                     if (resetPacer) {
                         pacer.reset();
                         resetPacer = false;
@@ -715,7 +806,7 @@ public final class AudioStreamManager {
                         resetPacer = true;
                         if (!stream.awaitPlayback()) return;
                         if (stream.hasPendingSeek()) break;
-                        opus = encoder.encode(frame);
+                        opus = encoder.encode(faded);
                         pacer.reset();
                     }
                     if (!stream.running.get() || stream.hasPendingSeek()) break;

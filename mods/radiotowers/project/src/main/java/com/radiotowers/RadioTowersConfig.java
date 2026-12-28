@@ -29,6 +29,8 @@ public final class RadioTowersConfig {
     public static final ModConfigSpec.BooleanValue ALLOW_GENERIC_LINKS;
     public static final ModConfigSpec.IntValue RESOLVE_TIMEOUT_SECONDS;
     public static final ModConfigSpec.IntValue MAX_SIMULTANEOUS_STREAMS;
+    public static final ModConfigSpec.BooleanValue NORMALIZE_LOUDNESS;
+    public static final ModConfigSpec.DoubleValue FADE_SECONDS;
 
     static {
         BUILDER.push("torres");
@@ -84,6 +86,10 @@ public final class RadioTowersConfig {
                 .defineInRange("resolveTimeoutSeconds", 30, 5, 120);
         MAX_SIMULTANEOUS_STREAMS = BUILDER.comment("Maximo de pistas sonando a la vez en todas las frecuencias.")
                 .defineInRange("maxSimultaneousStreams", 4, 1, 16);
+        NORMALIZE_LOUDNESS = BUILDER.comment("Normaliza el volumen entre pistas con loudnorm de FFmpeg (-16 LUFS). Aplica al audio tratado por FFmpeg (remoto y local en streaming).")
+                .define("normalizeLoudness", false);
+        FADE_SECONDS = BUILDER.comment("Fundido de entrada/salida entre pistas en segundos (0 = desactivado). El fundido de salida solo aplica cuando se conoce la duracion de la pista.")
+                .defineInRange("fadeSeconds", 0.0, 0.0, 5.0);
         BUILDER.pop();
 
         SPEC = BUILDER.build();
