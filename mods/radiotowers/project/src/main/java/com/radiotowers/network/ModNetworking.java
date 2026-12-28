@@ -7,11 +7,15 @@ import com.radiotowers.blockentity.RadioReceiverBlockEntity;
 import com.radiotowers.blockentity.RadioTransmitterBlockEntity;
 import com.radiotowers.client.ClientScreenOpener;
 import com.radiotowers.item.RemoteControlItem;
+import com.radiotowers.item.RequestTicketItem;
 import com.radiotowers.radio.RadioNetworkManager;
+import com.radiotowers.radio.RadioNetworkSavedData;
 import com.radiotowers.radio.Reception;
 import com.radiotowers.util.RadioText;
 import com.radiotowers.voice.RadioVoicechatPlugin;
 import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -118,8 +122,45 @@ public final class ModNetworking {
                 sigOpt.isPresent() ? (int) Math.max(0, AudioStreamManager.getPositionSeconds(freq)) : 0,
                 sigOpt.isPresent() ? (int) AudioStreamManager.getDurationSeconds(freq) : -1,
                 AudioStreamManager.isShuffle(freq),
-                sigOpt.isPresent() ? AudioStreamManager.getPendingRequestLabels(freq) : List.of()
+                sigOpt.isPresent() ? AudioStreamManager.getPendingRequestLabels(freq) : List.of(),
+                RadioNetworkManager.getPlayerVolume(player.getUUID()),
+                sigOpt.isPresent() ? recentLabels(player, freq) : List.of()
         ));
+    }
+
+    /** Recientes codificados como destino + \u0001 + etiqueta para viajar en el estado. */
+    private static List<String> recentLabels(ServerPlayer player, double freq) {
+        try {
+            return RadioNetworkSavedData.get(player.getServer()).getRecent(freq).stream()
+                    .map(e -> e.target() + "\u0001" + e.label()).toList();
+        } catch (RuntimeException ignored) {
+            return List.of();
+        }
+    }
+
+    /** Avisa a DJ/operadores cuando llega una petición nueva a una estación. */
+    public static void notifyRequestArrived(MinecraftServer server, double freq, String playerName, String target) {
+        if (server == null) return;
+        double nf = RadioNetworkManager.normalizeFreq(freq);
+        java.util.Set<UUID> notified = new java.util.HashSet<>();
+        try {
+            for (var node : RadioNetworkSavedData.get(server).transmitters()) {
+                if (node.ownerId() != null && RadioNetworkManager.normalizeFreq(node.frequency()) == nf) {
+                    notified.add(node.ownerId());
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+            if (online.hasPermissions(2)) notified.add(online.getUUID());
+        }
+        Component msg = RadioText.radio("message.radiotowers.request.dj_notice", playerName, target);
+        for (UUID id : notified) {
+            ServerPlayer targetPlayer = server.getPlayerList().getPlayer(id);
+            if (targetPlayer == null) continue;
+            targetPlayer.displayClientMessage(msg, true);
+            targetPlayer.playNotifySound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.MASTER, 0.8F, 1.8F);
+        }
     }
 
     public static void pushState(ServerPlayer player) {
@@ -164,7 +205,9 @@ public final class ModNetworking {
                     (int) Math.max(0, AudioStreamManager.getPositionSeconds(freq)),
                     (int) AudioStreamManager.getDurationSeconds(freq),
                     AudioStreamManager.isShuffle(freq),
-                    AudioStreamManager.getPendingRequestLabels(freq)
+                    AudioStreamManager.getPendingRequestLabels(freq),
+                    100,
+                    recentLabels(player, freq)
             ));
             return;
         }
@@ -212,7 +255,9 @@ public final class ModNetworking {
                 sigOpt.isPresent() ? (int) Math.max(0, AudioStreamManager.getPositionSeconds(freq)) : 0,
                 sigOpt.isPresent() ? (int) AudioStreamManager.getDurationSeconds(freq) : -1,
                 AudioStreamManager.isShuffle(freq),
-                sigOpt.isPresent() ? AudioStreamManager.getPendingRequestLabels(freq) : List.of()
+                sigOpt.isPresent() ? AudioStreamManager.getPendingRequestLabels(freq) : List.of(),
+                RadioNetworkManager.getPlayerVolume(player.getUUID()),
+                sigOpt.isPresent() ? recentLabels(player, freq) : List.of()
         ));
     }
 
@@ -276,6 +321,9 @@ public final class ModNetworking {
             switch (payload.action()) {
                 case SCREEN_CLOSED -> {
                     OPEN_SCREENS.remove(player.getUUID());
+                }
+                case OPEN_REQUEST_TICKET -> {
+                    RequestTicketItem.openForPlayer(player);
                 }
                 case OPEN_REMOTE_CONSOLE -> {
                     RemoteControlItem.openFirstLinkedConsole(player);
@@ -516,6 +564,10 @@ public final class ModNetworking {
                     player.displayClientMessage(result.ok()
                             ? RadioText.radio(result.message())
                             : RadioText.error(result.message()), true);
+                    if (result.ok()) {
+                        notifyRequestArrived(player.getServer(), tuned.get(),
+                                player.getName().getString(), payload.text());
+                    }
                 }
                 case CLEAR_QUEUE -> {
                     RadioTransmitterBlockEntity tx = authorizedMediaTransmitter(player, payload);

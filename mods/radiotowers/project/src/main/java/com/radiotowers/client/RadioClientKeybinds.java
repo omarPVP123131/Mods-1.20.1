@@ -26,6 +26,13 @@ public final class RadioClientKeybinds {
             "key.categories.radiotowers"
     );
 
+    public static final KeyMapping OPEN_REQUEST = new KeyMapping(
+            "key.radiotowers.open_request",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_B,
+            "key.categories.radiotowers"
+    );
+
     public static final KeyMapping OPEN_REMOTE = new KeyMapping(
             "key.radiotowers.open_remote",
             InputConstants.Type.KEYSYM,
@@ -38,6 +45,7 @@ public final class RadioClientKeybinds {
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(OPEN_RADAR);
+        event.register(OPEN_REQUEST);
         event.register(OPEN_REMOTE);
     }
 
@@ -66,6 +74,13 @@ public final class RadioClientKeybinds {
                 if (carries(mc.player, ModItems.REMOTE_CONTROL.get())) {
                     PacketDistributor.sendToServer(new RadioActionPayload(
                             RadioActionPayload.Action.OPEN_REMOTE_CONSOLE, BlockPos.ZERO, 98.5, true, 100, ""
+                    ));
+                }
+            }
+            while (OPEN_REQUEST.consumeClick()) {
+                if (carries(mc.player, ModItems.REQUEST_TICKET.get())) {
+                    PacketDistributor.sendToServer(new RadioActionPayload(
+                            RadioActionPayload.Action.OPEN_REQUEST_TICKET, BlockPos.ZERO, 98.5, true, 100, ""
                     ));
                 }
             }

@@ -7,7 +7,11 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import com.radiotowers.network.RadioActionPayload;
+import net.minecraft.core.BlockPos;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Locale;
 
@@ -54,6 +58,11 @@ public final class RadioHud {
             String current = font.plainSubstrByWidth(state.current(), Math.max(20, x + panelW - 30 - titleX));
             g.drawString(font, current, titleX, y + 6, 0xFFE8EEF4);
 
+            if (state.volume() < 100) {
+                String volText = state.volume() + "%";
+                g.drawString(font, volText, x + panelW - 26 - font.width(volText), y + 6, 0xFF8FA3B8);
+            }
+
             if (state.paused()) {
                 g.fill(x + panelW - 16, y + 6, x + panelW - 13, y + 13, 0xFFFF7777);
                 g.fill(x + panelW - 10, y + 6, x + panelW - 7, y + 13, 0xFFFF7777);
@@ -68,6 +77,31 @@ public final class RadioHud {
                         Math.min(1.0, state.positionSeconds() / (double) state.durationSeconds())));
                 if (filled > 0) g.fill(barX, barY, barX + filled, barY + 3, 0xFFFFB454);
             }
+        }
+
+        /** Rueda del ratón sobre el chip: ajusta el volumen de escucha (±5). */
+        @SubscribeEvent
+        public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.screen != null) return;
+            StationStatePayload state = ClientScreenOpener.lastHudState();
+            if (state == null || !state.powered()) return;
+            if (System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() > MAX_STATE_AGE_MS) return;
+            int sw = mc.getWindow().getGuiScaledWidth();
+            int sh = mc.getWindow().getGuiScaledHeight();
+            int x = (sw - 236) / 2;
+            int y = sh - 66;
+            double mx = event.getMouseX();
+            double my = event.getMouseY();
+            if (mx < x || mx > x + 236 || my < y || my > y + 34) return;
+            int delta = (int) Math.signum(event.getScrollDeltaY());
+            if (delta == 0) return;
+            int volume = Math.max(0, Math.min(100, state.volume() + delta * 5));
+            if (volume == state.volume()) return;
+            PacketDistributor.sendToServer(new RadioActionPayload(
+                    RadioActionPayload.Action.UPDATE_PORTABLE, BlockPos.ZERO,
+                    state.frequency(), state.powered(), volume, ""));
+            event.setCanceled(true);
         }
     }
 }

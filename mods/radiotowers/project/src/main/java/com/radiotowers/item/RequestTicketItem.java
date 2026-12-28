@@ -59,6 +59,32 @@ public class RequestTicketItem extends Item {
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
 
+    /** Abre la pantalla de petición para el jugador (desde el item o la tecla rápida). */
+    public static void openForPlayer(ServerPlayer serverPlayer) {
+        Optional<Double> tuned = RadioNetworkManager.getPlayerFrequency(serverPlayer.getUUID());
+        double freq = tuned.orElse(98.5);
+        Optional<Reception.Signal> sigOpt = Reception.find(serverPlayer, serverPlayer.level().dimension(), serverPlayer.blockPosition(), freq);
+        PacketDistributor.sendToPlayer(serverPlayer, new OpenRadioScreenPayload(
+                OpenRadioScreenPayload.Mode.REQUEST_TICKET,
+                serverPlayer.blockPosition().immutable(),
+                freq,
+                tuned.isPresent(),
+                sigOpt.map(s -> s.node().antennaHeight()).orElse(0),
+                sigOpt.map(s -> s.node().hasTip()).orElse(false),
+                sigOpt.map(s -> s.node().range()).orElse(0.0),
+                sigOpt.map(Reception.Signal::quality).orElse(0.0),
+                RadioNetworkManager.getPlayerVolume(serverPlayer.getUUID()),
+                0,
+                0,
+                AudioStreamManager.getQueueSize(freq),
+                sigOpt.map(Reception.Signal::distance).orElse(0),
+                sigOpt.map(s -> s.node().isRepeater()).orElse(false),
+                sigOpt.map(s -> s.node().stationName()).orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal")),
+                "",
+                List.of()
+        ));
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(RadioText.tr("tooltip.radiotowers.request_ticket.help")

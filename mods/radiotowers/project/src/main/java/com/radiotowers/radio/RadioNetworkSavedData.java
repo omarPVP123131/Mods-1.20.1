@@ -26,18 +26,20 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class RadioNetworkSavedData extends SavedData {
     public static final String DATA_NAME = "radiotowers_network";
-    private static final int FORMAT_VERSION = 3;
+    private static final int FORMAT_VERSION = 4;
 
     /** Entrada de una playlist guardada por frecuencia (destino + título visible). */
     public record PlaylistEntry(String target, String label) {}
 
     public static final int MAX_PLAYLIST_TRACKS = 512;
+    public static final int MAX_RECENT_TRACKS = 8;
 
     private final Map<String, RadioNetworkManager.TransmitterNode> transmitters = new ConcurrentHashMap<>();
     private final Map<String, RadioNetworkManager.SpeakerNode> speakers = new ConcurrentHashMap<>();
     private final Map<String, RadioNetworkManager.MicNode> studioMics = new ConcurrentHashMap<>();
     private final Map<String, List<PlaylistEntry>> playlists = new ConcurrentHashMap<>();
     private final Map<String, String> playlistNames = new ConcurrentHashMap<>();
+    private final Map<String, List<PlaylistEntry>> recents = new ConcurrentHashMap<>();
 
     public RadioNetworkSavedData() {
     }
@@ -127,6 +129,34 @@ public final class RadioNetworkSavedData extends SavedData {
                     String mapKey = playlistMapKey(freqKey(freq), display);
                     data.playlists.put(mapKey, List.copyOf(tracks));
                     data.playlistNames.put(mapKey, display);
+                }
+            }
+        }
+        if (tag.contains("Recents", Tag.TAG_LIST)) {
+            ListTag list = tag.getList("Recents", Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag entry = list.getCompound(i);
+                String freqRaw = entry.getString("Freq");
+                if (freqRaw == null || freqRaw.isBlank()) continue;
+                double freq;
+                try {
+                    freq = Double.parseDouble(freqRaw.trim());
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+                List<PlaylistEntry> tracks = new ArrayList<>();
+                if (entry.contains("Tracks", Tag.TAG_LIST)) {
+                    ListTag trackList = entry.getList("Tracks", Tag.TAG_COMPOUND);
+                    for (int j = 0; j < trackList.size() && tracks.size() < MAX_RECENT_TRACKS; j++) {
+                        CompoundTag track = trackList.getCompound(j);
+                        String target = track.getString("Target");
+                        if (target == null || target.isBlank()) continue;
+                        String label = track.getString("Label");
+                        tracks.add(new PlaylistEntry(target, label == null ? "" : label));
+                    }
+                }
+                if (!tracks.isEmpty()) {
+                    data.recents.put(freqKey(freq), List.copyOf(tracks));
                 }
             }
         }
@@ -271,6 +301,23 @@ public final class RadioNetworkSavedData extends SavedData {
         return result;
     }
 
+    /** Recientes de una frecuencia (más reciente primero). */
+    public List<PlaylistEntry> getRecent(double frequency) {
+        return recents.getOrDefault(freqKey(frequency), List.of());
+    }
+
+    /** Registra una reproducción en los recientes (deduplicado, tope MAX_RECENT_TRACKS). */
+    public synchronized void addRecent(double frequency, String target, String label) {
+        if (target == null || target.isBlank()) return;
+        String clean = target.trim();
+        List<PlaylistEntry> current = new ArrayList<>(getRecent(frequency));
+        current.removeIf(entry -> entry.target().equals(clean));
+        current.add(0, new PlaylistEntry(clean, label == null ? "" : label.trim()));
+        while (current.size() > MAX_RECENT_TRACKS) current.remove(current.size() - 1);
+        recents.put(freqKey(frequency), List.copyOf(current));
+        setDirty();
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt("Version", FORMAT_VERSION);
@@ -330,6 +377,22 @@ public final class RadioNetworkSavedData extends SavedData {
             playlistList.add(entry);
         }
         tag.put("Playlists", playlistList);
+
+        ListTag recentList = new ListTag();
+        for (Map.Entry<String, List<PlaylistEntry>> recentEntry : recents.entrySet()) {
+            CompoundTag entry = new CompoundTag();
+            entry.putString("Freq", recentEntry.getKey());
+            ListTag trackList = new ListTag();
+            for (PlaylistEntry track : recentEntry.getValue()) {
+                CompoundTag trackTag = new CompoundTag();
+                trackTag.putString("Target", track.target());
+                trackTag.putString("Label", track.label());
+                trackList.add(trackTag);
+            }
+            entry.put("Tracks", trackList);
+            recentList.add(entry);
+        }
+        tag.put("Recents", recentList);
         return tag;
     }
 }

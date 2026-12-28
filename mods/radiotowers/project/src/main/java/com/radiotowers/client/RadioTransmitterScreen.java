@@ -2,6 +2,7 @@ package com.radiotowers.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.radiotowers.RadioTowersConfig;
+import com.radiotowers.audio.AudioStreamManager;
 import com.radiotowers.item.CassetteTapeItem;
 import com.radiotowers.network.OpenRadioScreenPayload;
 import com.radiotowers.network.StationSearchPayload;
@@ -27,7 +28,7 @@ import java.util.Locale;
  */
 public class RadioTransmitterScreen extends RadioScreenBase {
     private static final String KEY = "screen.radiotowers.transmitter.";
-    private enum Tab { SONGS, QUEUE, LINK }
+    private enum Tab { SONGS, QUEUE, LINK, RECENTS }
 
     private static final int LIST_ROWS = 4;
     private static final int SEARCH_ROWS = 4;
@@ -54,6 +55,10 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private int durationSeconds = -1;
     private String lastError = "";
     private List<String> requests = List.of();
+    private List<RecentEntry> recents = List.of();
+    private int recentOffset;
+
+    private record RecentEntry(String target, String label) {}
     private List<StationSearchPayload.SearchEntry> searchResults = List.of();
     private String searchQuery = "";
     private int searchOffset;
@@ -85,6 +90,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private RadioButton tabSongsButton;
     private RadioButton tabQueueButton;
     private RadioButton tabLinkButton;
+    private RadioButton tabRecentButton;
 
     private RadioButton enqueueAllButton;
     private RadioButton refreshButton;
@@ -98,6 +104,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private final List<AbstractWidget> songWidgets = new ArrayList<>();
     private final List<AbstractWidget> queueWidgets = new ArrayList<>();
     private final List<AbstractWidget> linkWidgets = new ArrayList<>();
+    private final List<AbstractWidget> recentWidgets = new ArrayList<>();
 
     private final SongPlayButton[] songPlayButtons = new SongPlayButton[LIST_ROWS];
     private final RadioButton[] songAddButtons = new RadioButton[LIST_ROWS];
@@ -109,6 +116,9 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private final SearchPlayButton[] searchPlayButtons = new SearchPlayButton[SEARCH_ROWS];
     private final RadioButton[] searchNextButtons = new RadioButton[SEARCH_ROWS];
     private final RadioButton[] searchAddButtons = new RadioButton[SEARCH_ROWS];
+    private final RecentPlayButton[] recentPlayButtons = new RecentPlayButton[LIST_ROWS];
+    private final RadioButton[] recentNextButtons = new RadioButton[LIST_ROWS];
+    private final RadioButton[] recentAddButtons = new RadioButton[LIST_ROWS];
 
     public RadioTransmitterScreen(OpenRadioScreenPayload data) {
         super(RadioText.tr(KEY + "title"), 372, 300);
@@ -141,6 +151,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         songWidgets.clear();
         queueWidgets.clear();
         linkWidgets.clear();
+        recentWidgets.clear();
 
         powerButton = addRenderableWidget(new RadioButton(left + 298, top + 4, 64, 16, "", RadioButton.Style.NORMAL, b -> {
             powered = !powered;
@@ -194,12 +205,14 @@ public class RadioTransmitterScreen extends RadioScreenBase {
 
         // Pestañas
         int tabY = top + 150;
-        tabSongsButton = addRenderableWidget(new RadioButton(left + 10, tabY, 118, 18, "", RadioButton.Style.TAB_ACTIVE,
+        tabSongsButton = addRenderableWidget(new RadioButton(left + 10, tabY, 88, 18, "", RadioButton.Style.TAB_ACTIVE,
                 b -> switchTab(Tab.SONGS)));
-        tabQueueButton = addRenderableWidget(new RadioButton(left + 132, tabY, 112, 18, "", RadioButton.Style.TAB_IDLE,
+        tabQueueButton = addRenderableWidget(new RadioButton(left + 102, tabY, 84, 18, "", RadioButton.Style.TAB_IDLE,
                 b -> switchTab(Tab.QUEUE)));
-        tabLinkButton = addRenderableWidget(new RadioButton(left + 248, tabY, 114, 18, RadioText.tr(KEY + "tab.link"), RadioButton.Style.TAB_IDLE,
+        tabLinkButton = addRenderableWidget(new RadioButton(left + 190, tabY, 84, 18, RadioText.tr(KEY + "tab.link"), RadioButton.Style.TAB_IDLE,
                 b -> switchTab(Tab.LINK)));
+        tabRecentButton = addRenderableWidget(new RadioButton(left + 278, tabY, 84, 18, "", RadioButton.Style.TAB_IDLE,
+                b -> switchTab(Tab.RECENTS)));
 
         // Pestaña Canciones (biblioteca local completa)
         songSearchInput = addRenderableWidget(new EditBox(font, left + 14, top + 176, 214, 16, RadioText.tr(KEY + "search.title")));
@@ -300,6 +313,19 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             linkWidgets.add(searchAddButtons[i]);
         }
 
+        for (int i = 0; i < LIST_ROWS; i++) {
+            int rowY = top + 198 + i * ROW_STEP;
+            final int slot = i;
+            recentPlayButtons[i] = addRenderableWidget(new RecentPlayButton(slot, left + 14, rowY, 296, 16));
+            recentNextButtons[i] = addRenderableWidget(new RadioButton(left + 313, rowY, 16, 16, "»", RadioButton.Style.NORMAL,
+                    b -> nextRecentSlot(slot)).tip(RadioText.tr(KEY + "song.next.tooltip")));
+            recentAddButtons[i] = addRenderableWidget(new RadioButton(left + 331, rowY, 20, 16, "+", RadioButton.Style.CYAN,
+                    b -> enqueueRecentSlot(slot)).tip(RadioText.tr(KEY + "add.tooltip")));
+            recentWidgets.add(recentPlayButtons[i]);
+            recentWidgets.add(recentNextButtons[i]);
+            recentWidgets.add(recentAddButtons[i]);
+        }
+
         addRenderableWidget(new RadioButton(left + 306, top + 278, 56, 16, RadioText.tr(KEY + "done"), RadioButton.Style.NORMAL, b -> {
             sendTransmitterUpdate();
             onClose();
@@ -318,13 +344,16 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         tabSongsButton.setStyle(tab == Tab.SONGS ? RadioButton.Style.TAB_ACTIVE : RadioButton.Style.TAB_IDLE);
         tabQueueButton.setStyle(tab == Tab.QUEUE ? RadioButton.Style.TAB_ACTIVE : RadioButton.Style.TAB_IDLE);
         tabLinkButton.setStyle(tab == Tab.LINK ? RadioButton.Style.TAB_ACTIVE : RadioButton.Style.TAB_IDLE);
+        tabRecentButton.setStyle(tab == Tab.RECENTS ? RadioButton.Style.TAB_ACTIVE : RadioButton.Style.TAB_IDLE);
 
         for (AbstractWidget w : songWidgets) w.visible = tab == Tab.SONGS;
         for (AbstractWidget w : queueWidgets) w.visible = tab == Tab.QUEUE;
         for (AbstractWidget w : linkWidgets) w.visible = tab == Tab.LINK;
+        for (AbstractWidget w : recentWidgets) w.visible = tab == Tab.RECENTS;
 
         if (tab == Tab.SONGS) refreshSongRows();
         else if (tab == Tab.QUEUE) refreshQueueRows();
+        else if (tab == Tab.RECENTS) refreshRecentRows();
         else {
             refreshLinkButtons();
             refreshSearchRows();
@@ -359,6 +388,17 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         this.durationSeconds = state.durationSeconds();
         this.lastError = state.lastError() == null ? "" : state.lastError();
         this.requests = state.requests() == null ? List.of() : List.copyOf(state.requests());
+        {
+            List<RecentEntry> parsed = new ArrayList<>();
+            if (state.recent() != null) {
+                for (String raw : state.recent()) {
+                    int sep = raw.indexOf('\u0001');
+                    parsed.add(sep > 0 ? new RecentEntry(raw.substring(0, sep), raw.substring(sep + 1))
+                            : new RecentEntry(raw, raw));
+                }
+            }
+            this.recents = List.copyOf(parsed);
+        }
 
         if (dial != null) {
             dial.setValueExternal(state.frequency());
@@ -402,6 +442,9 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         }
         if (tabQueueButton != null) {
             tabQueueButton.setMessage(RadioText.tr(KEY + "tab.queue", queue.size()));
+        }
+        if (tabRecentButton != null) {
+            tabRecentButton.setMessage(RadioText.tr(KEY + "tab.recent", recents.size()));
         }
 
         boolean hasCurrent = !nowPlaying.isEmpty();
@@ -473,6 +516,42 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             }
             if (queueRemoveButtons[i] != null) queueRemoveButtons[i].visible = vis;
         }
+    }
+
+    private void refreshRecentRows() {
+        int maxOffset = Math.max(0, recents.size() - LIST_ROWS);
+        recentOffset = Math.max(0, Math.min(recentOffset, maxOffset));
+        for (int i = 0; i < LIST_ROWS; i++) {
+            boolean vis = activeTab == Tab.RECENTS && recentOffset + i < recents.size();
+            if (recentPlayButtons[i] != null) recentPlayButtons[i].visible = vis;
+            if (recentNextButtons[i] != null) recentNextButtons[i].visible = vis;
+            if (recentAddButtons[i] != null) recentAddButtons[i].visible = vis;
+        }
+    }
+
+    private void playRecentSlot(int slot) {
+        int idx = recentOffset + slot;
+        if (idx < 0 || idx >= recents.size()) return;
+        RecentEntry entry = recents.get(idx);
+        nowPlaying = entry.label();
+        paused = false;
+        if ("local".equals(AudioStreamManager.sourceOf(entry.target()))) {
+            send(RadioActionPayload.Action.PLAY_LOCAL, entry.target());
+        } else {
+            send(RadioActionPayload.Action.STREAM_YOUTUBE, entry.target());
+        }
+    }
+
+    private void nextRecentSlot(int slot) {
+        int idx = recentOffset + slot;
+        if (idx < 0 || idx >= recents.size()) return;
+        send(RadioActionPayload.Action.PLAY_NEXT_MEDIA, recents.get(idx).target());
+    }
+
+    private void enqueueRecentSlot(int slot) {
+        int idx = recentOffset + slot;
+        if (idx < 0 || idx >= recents.size()) return;
+        send(RadioActionPayload.Action.ENQUEUE_MEDIA, recents.get(idx).target());
     }
 
     private void refreshLinkButtons() {
@@ -653,6 +732,10 @@ public class RadioTransmitterScreen extends RadioScreenBase {
                 queueOffset += delta;
                 refreshQueueRows();
                 return true;
+            } else if (activeTab == Tab.RECENTS) {
+                recentOffset += delta;
+                refreshRecentRows();
+                return true;
             } else if (activeTab == Tab.LINK && !searchResults.isEmpty()) {
                 searchOffset += delta;
                 refreshSearchRows();
@@ -749,6 +832,12 @@ public class RadioTransmitterScreen extends RadioScreenBase {
                         left + 186, top + 236, RadioUi.MUTED);
             }
             RadioUi.scrollbar(g, left + 356, top + 198, LIST_ROWS * ROW_STEP - 2, queueOffset, LIST_ROWS, queue.size());
+        } else if (activeTab == Tab.RECENTS) {
+            if (recents.isEmpty()) {
+                RadioUi.textCentered(g, font, RadioText.str(KEY + "recent.empty_title"), left + 186, top + 220, RadioUi.TEXT);
+                RadioUi.textCentered(g, font, RadioText.str(KEY + "recent.empty_hint"), left + 186, top + 236, RadioUi.MUTED);
+            }
+            RadioUi.scrollbar(g, left + 356, top + 198, LIST_ROWS * ROW_STEP - 2, recentOffset, LIST_ROWS, recents.size());
         } else {
             if (searchResults.isEmpty()) {
                 RadioUi.card(g, left + 16, top + 222, 340, 18, RadioUi.LINE);
@@ -819,6 +908,29 @@ public class RadioTransmitterScreen extends RadioScreenBase {
                     getX() + 26 + badgeW, getY() + 4, color);
             RadioUi.textRight(g, font, "▶", getX() + width - 6, getY() + 4,
                     isHoveredOrFocused() ? RadioUi.GOOD : RadioUi.MUTED);
+        }
+    }
+
+    private final class RecentPlayButton extends RadioButton {
+        private final int slot;
+
+        RecentPlayButton(int slot, int x, int y, int w, int h) {
+            super(x, y, w, h, "", Style.GHOST, b -> playRecentSlot(slot));
+            this.slot = slot;
+            tip(RadioText.tr(KEY + "song.tooltip"));
+        }
+
+        @Override
+        protected void drawContent(GuiGraphics g, Font font, int color) {
+            int idx = recentOffset + slot;
+            if (idx >= recents.size()) return;
+            RecentEntry entry = recents.get(idx);
+            RadioUi.TrackTag tag = RadioUi.parseTrackLabel(entry.label());
+            int badgeW = RadioUi.badge(g, font, getX() + 4, getY() + 2, tag.tag(), tag.bgColor(), tag.fgColor());
+            RadioUi.text(g, font, RadioUi.trim(font, tag.title(), width - badgeW - 36),
+                    getX() + 8 + badgeW, getY() + 4, color);
+            RadioUi.textRight(g, font, "▶", getX() + width - 6, getY() + 4,
+                    isHoveredOrFocused() ? RadioUi.ACCENT : RadioUi.MUTED);
         }
     }
 

@@ -380,5 +380,10 @@
   "screen.radiotowers.ticket.hint": "It goes to the DJ inbox of the station you are listening to.",
   "screen.radiotowers.ticket.not_tuned": "You are not tuned to any frequency. Tune a radio first.",
   "screen.radiotowers.ticket.send": "Send request",
-  "screen.radiotowers.ticket.cancel": "Cancel"
+  "screen.radiotowers.ticket.cancel": "Cancel",
+  "key.radiotowers.open_request": "Song request",
+  "message.radiotowers.request.dj_notice": "New request from %s: %s",
+  "screen.radiotowers.transmitter.tab.recent": "Recent (%s)",
+  "screen.radiotowers.transmitter.recent.empty_title": "No recent plays",
+  "screen.radiotowers.transmitter.recent.empty_hint": "What plays on this station will show up here."
 }

@@ -1,5 +1,7 @@
 package com.radiotowers.command;
 
+import com.radiotowers.network.ModNetworking;
+
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -313,6 +315,8 @@ public final class RadioCommands {
                                             player.getName().getString(), tuned.get(),
                                             StringArgumentType.getString(ctx, "texto"));
                                     if (result.ok()) {
+                                        ModNetworking.notifyRequestArrived(ctx.getSource().getServer(), tuned.get(),
+                                                player.getName().getString(), StringArgumentType.getString(ctx, "texto"));
                                         ctx.getSource().sendSuccess(() -> result.message(), false);
                                         return 1;
                                     }

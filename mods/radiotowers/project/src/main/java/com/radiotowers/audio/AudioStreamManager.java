@@ -642,11 +642,21 @@ public final class AudioStreamManager {
         });
     }
 
+    private static void rememberRecent(MinecraftServer server, double frequency, TrackRequest track) {
+        if (server == null || track == null) return;
+        try {
+            RadioNetworkSavedData.get(server).addRecent(frequency, track.target(), track.label());
+        } catch (RuntimeException ignored) {
+            // Sin almacenamiento disponible (p. ej. tests): los recientes son best-effort.
+        }
+    }
+
     private static RadioAudioEngine.PlaybackHandle startPlayback(
             double frequency, TrackRequest track, MinecraftServer server, long generation
     ) {
         ActiveStream stream = new ActiveStream(frequency, generation, track.label());
         LAST_ERROR.remove(RadioNetworkManager.normalizeFreq(frequency));
+        rememberRecent(server, frequency, track);
         Thread worker = new Thread(() -> {
             boolean acquired = false;
             try {

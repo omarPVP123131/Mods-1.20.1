@@ -380,5 +380,10 @@
   "screen.radiotowers.ticket.hint": "Va a la bandeja del DJ de la estación que escuchas.",
   "screen.radiotowers.ticket.not_tuned": "No estás sintonizado a ninguna frecuencia. Sintoniza una radio primero.",
   "screen.radiotowers.ticket.send": "Enviar petición",
-  "screen.radiotowers.ticket.cancel": "Cancelar"
+  "screen.radiotowers.ticket.cancel": "Cancelar",
+  "key.radiotowers.open_request": "Pedir rola",
+  "message.radiotowers.request.dj_notice": "Nueva petición de %s: %s",
+  "screen.radiotowers.transmitter.tab.recent": "Recientes (%s)",
+  "screen.radiotowers.transmitter.recent.empty_title": "Sin rolas recientes",
+  "screen.radiotowers.transmitter.recent.empty_hint": "Lo que suene en esta estación va a aparecer aquí."
 }
