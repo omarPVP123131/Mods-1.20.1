@@ -16,6 +16,7 @@ public final class YouTubePlaylistResolver {
     private YouTubePlaylistResolver() {}
 
     public static boolean isPlaylistUrl(String value) {
+        if (value == null) return false;
         try {
             URI uri = URI.create(value);
             String host = uri.getHost();
@@ -35,6 +36,7 @@ public final class YouTubePlaylistResolver {
     }
 
     public static List<Video> parse(Iterable<String> lines) {
+        if (lines == null) return List.of();
         List<Video> videos = new ArrayList<>();
         for (String line : lines) {
             if (videos.size() == MAX_TRACKS) break;

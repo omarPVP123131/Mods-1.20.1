@@ -186,6 +186,7 @@ public final class YoutubeTools {
     }
 
     static boolean supportsPlatform(String osName, String architecture) {
+        if (osName == null || architecture == null) return false;
         String os = osName.toLowerCase(Locale.ROOT);
         String arch = architecture.toLowerCase(Locale.ROOT);
         boolean x64 = arch.equals("amd64") || arch.equals("x86_64") || arch.equals("x64");
@@ -482,14 +483,20 @@ public final class YoutubeTools {
             int digit = header[offset++] - '0';
             if (digit < 0 || digit > 7) throw new IOException("El archivo TAR de FFmpeg tiene un tamaño inválido.");
             foundDigit = true;
-            value = Math.addExact(Math.multiplyExact(value, 8), digit);
+            try {
+                value = Math.addExact(Math.multiplyExact(value, 8), digit);
+            } catch (ArithmeticException ex) {
+                throw new IOException("El archivo TAR de FFmpeg tiene un tamaño inválido.", ex);
+            }
         }
         return foundDigit ? value : 0;
     }
 
     private static boolean safeArchivePath(String name) {
+        if (name == null || name.isBlank()) return false;
         if (name.startsWith("/") || name.startsWith("\\")) return false;
-        for (String part : name.split("/")) {
+        if (name.length() > 1 && name.charAt(1) == ':') return false;
+        for (String part : name.replace('\\', '/').split("/")) {
             if (part.equals("..")) return false;
         }
         return true;

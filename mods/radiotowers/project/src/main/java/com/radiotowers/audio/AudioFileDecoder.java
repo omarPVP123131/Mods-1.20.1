@@ -32,6 +32,7 @@ public final class AudioFileDecoder {
     }
 
     public static DecodedAudio decode(Path file, Mp3DecoderFactory mp3DecoderFactory) throws IOException {
+        if (file == null || file.getFileName() == null) throw new IOException("Archivo de audio no válido.");
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
         if (name.endsWith(".wav")) return decodeWav(file);
         if (name.endsWith(".mp3")) return decodeMp3(file, mp3DecoderFactory);
@@ -126,8 +127,10 @@ public final class AudioFileDecoder {
     private static DecodedAudio decodeMp3(Path file, Mp3DecoderFactory mp3DecoderFactory) throws IOException {
         try (InputStream input = Files.newInputStream(file)) {
             Mp3Decoder decoder = mp3DecoderFactory.create(input);
+            if (decoder == null) throw new IOException("El archivo MP3 no se pudo abrir.");
             AudioFormat format = decoder.getAudioFormat();
             short[] samples = decoder.decode();
+            if (format == null || samples == null) throw new IOException("El archivo MP3 está vacío o dañado.");
             if (format.getChannels() < 1 || format.getSampleRate() < 1) {
                 throw new IOException("El archivo MP3 tiene un formato de audio inválido.");
             }

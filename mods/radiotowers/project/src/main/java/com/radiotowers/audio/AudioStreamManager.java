@@ -1099,6 +1099,7 @@ public final class AudioStreamManager {
         List<String> command = new ArrayList<>(List.of(ytDlpExecutable, "--no-warnings", "--no-playlist",
                 "--skip-download", "-f", "bestaudio/best", "--retries", "3", "--dump-single-json"));
         applyYtDlpOptions(command);
+        command.add("--");
         command.add(url);
         Process process = new ProcessBuilder(command).start();
         if (stream != null) stream.secondaryProcess = process;
@@ -1207,6 +1208,7 @@ public final class AudioStreamManager {
         List<String> command = new ArrayList<>(List.of(ytDlpExecutable, "--flat-playlist", "--no-warnings",
                 "-J", "--playlist-end", String.valueOf(Math.max(1, limit)), "--retries", "3"));
         applyYtDlpOptions(command);
+        command.add("--");
         command.add(target);
         Process process;
         try {

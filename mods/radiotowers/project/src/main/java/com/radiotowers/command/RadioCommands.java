@@ -596,7 +596,8 @@ public final class RadioCommands {
     }
 
     private static int playlistImport(CommandSourceStack source, double freq, String fileArg, String name) {
-        String base = Path.of(fileArg == null ? "" : fileArg.trim()).getFileName().toString();
+        Path fileNamePath = Path.of(fileArg == null ? "" : fileArg.trim()).getFileName();
+        String base = fileNamePath == null ? "" : fileNamePath.toString();
         if (!base.toLowerCase(Locale.ROOT).endsWith(".m3u")) base = base + ".m3u";
         final String baseName = base;
         Path file = AudioStreamManager.AUDIO_DIR.resolve("playlists").resolve(baseName);

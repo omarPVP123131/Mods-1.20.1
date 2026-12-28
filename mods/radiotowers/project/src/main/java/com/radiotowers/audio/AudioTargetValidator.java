@@ -64,6 +64,7 @@ public final class AudioTargetValidator {
     public static boolean isYouTubeHost(String host) {
         if (host == null || host.isBlank()) return false;
         String lower = host.toLowerCase(Locale.ROOT);
+        while (lower.endsWith(".")) lower = lower.substring(0, lower.length() - 1);
         return lower.equals("youtu.be")
                 || lower.equals("youtube.com")
                 || lower.endsWith(".youtube.com");
@@ -93,6 +94,7 @@ public final class AudioTargetValidator {
         if (host == null || host.isBlank()) return true;
         String lower = host.trim().toLowerCase(Locale.ROOT);
         if (lower.startsWith("[") && lower.endsWith("]")) lower = lower.substring(1, lower.length() - 1);
+        while (lower.endsWith(".")) lower = lower.substring(0, lower.length() - 1);
         if (lower.equals("localhost") || lower.endsWith(".localhost") || lower.endsWith(".local")) return true;
         if (lower.equals("::1") || lower.equals("::")) return true;
         if (lower.contains(":")) {
