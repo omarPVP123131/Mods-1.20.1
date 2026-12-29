@@ -309,11 +309,13 @@ public final class RadioCommands {
                                         return 0;
                                     }
                                     var result = AudioStreamManager.submitRequest(
-                                            player.getName().getString(), tuned.get(),
+                                            ctx.getSource().getServer(), player.getName().getString(), tuned.get(),
                                             StringArgumentType.getString(ctx, "texto"));
                                     if (result.ok()) {
-                                        ModNetworking.notifyRequestArrived(ctx.getSource().getServer(), tuned.get(),
-                                                player.getName().getString(), StringArgumentType.getString(ctx, "texto"));
+                                        if (!result.autoAccepted()) {
+                                            ModNetworking.notifyRequestArrived(ctx.getSource().getServer(), tuned.get(),
+                                                    player.getName().getString(), StringArgumentType.getString(ctx, "texto"));
+                                        }
                                         ctx.getSource().sendSuccess(() -> result.message(), false);
                                         return 1;
                                     }

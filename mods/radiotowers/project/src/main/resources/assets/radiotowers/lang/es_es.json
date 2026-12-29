@@ -357,7 +357,7 @@
     "message.radiotowers.recorder.idle_hint": "Clic derecho con un casete para grabar la estación cercana.",
     "screen.radiotowers.ticket.title": "Pedir una canción",
     "screen.radiotowers.ticket.field": "Canción, enlace o archivo local",
-    "screen.radiotowers.ticket.hint": "Irá a la bandeja del DJ de la estación que escuchas.",
+    "screen.radiotowers.ticket.hint": "Tu petición llegará a la estación que escuchas.",
     "screen.radiotowers.ticket.not_tuned": "No estás sintonizado a ninguna emisora. Sintoniza una radio primero: con su dial, el radar o un bloque receptor.",
     "screen.radiotowers.ticket.send": "Enviar petición",
     "screen.radiotowers.ticket.cancel": "Cancelar",
@@ -455,5 +455,6 @@
     "screen.radiotowers.directory.sort.tooltip": "Clic para cambiar el orden de la lista",
     "screen.radiotowers.directory.tuned": "Escuchando",
     "screen.radiotowers.receiver.freq_copied": "Frecuencia copiada: %s",
-    "screen.radiotowers.transmitter.freq_copied": "Frecuencia copiada: %s"
+    "screen.radiotowers.transmitter.freq_copied": "Frecuencia copiada: %s",
+    "command.radiotowers.request.auto_accepted": "Petición aceptada automáticamente: en cola en %s."
 }

@@ -357,7 +357,7 @@
     "message.radiotowers.recorder.idle_hint": "Right-click with a cassette to record the nearest station.",
     "screen.radiotowers.ticket.title": "Request a song",
     "screen.radiotowers.ticket.field": "Song, link or local file",
-    "screen.radiotowers.ticket.hint": "It goes to the DJ inbox of the station you are listening to.",
+    "screen.radiotowers.ticket.hint": "Your request goes to the station you are listening to.",
     "screen.radiotowers.ticket.not_tuned": "You are not tuned to any station. Tune a radio first: its dial, the radar or a receiver block.",
     "screen.radiotowers.ticket.send": "Send request",
     "screen.radiotowers.ticket.cancel": "Cancel",
@@ -455,5 +455,6 @@
     "screen.radiotowers.directory.sort.tooltip": "Click to change list sorting",
     "screen.radiotowers.directory.tuned": "Listening",
     "screen.radiotowers.receiver.freq_copied": "Frequency copied: %s",
-    "screen.radiotowers.transmitter.freq_copied": "Frequency copied: %s"
+    "screen.radiotowers.transmitter.freq_copied": "Frequency copied: %s",
+    "command.radiotowers.request.auto_accepted": "Request auto-accepted: queued on %s."
 }

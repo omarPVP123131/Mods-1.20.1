@@ -32,6 +32,7 @@ public final class RadioTowersConfig {
     public static final ModConfigSpec.BooleanValue NORMALIZE_LOUDNESS;
     public static final ModConfigSpec.DoubleValue FADE_SECONDS;
     public static final ModConfigSpec.BooleanValue AUTO_DJ_ENABLED;
+    public static final ModConfigSpec.BooleanValue AUTO_ACCEPT_REQUESTS;
     public static final ModConfigSpec.IntValue MAX_RECORDING_MINUTES;
 
     static {
@@ -94,6 +95,8 @@ public final class RadioTowersConfig {
                 .defineInRange("fadeSeconds", 0.0, 0.0, 5.0);
         AUTO_DJ_ENABLED = BUILDER.comment("Auto-DJ: cuando una estacion no suena nada y su cola esta vacia, sigue su playlist guardada (la 'day'/'night' segun la hora del juego, o la predeterminada).")
                 .define("autoDjEnabled", false);
+        AUTO_ACCEPT_REQUESTS = BUILDER.comment("Autoaceptar peticiones de oyentes (ticket y /radio request): entran directas a la cola sin revision manual del DJ. Si es false, quedan en la bandeja hasta aprobarlas en la consola o con /radio requests approve.")
+                .define("autoAcceptRequests", true);
         MAX_RECORDING_MINUTES = BUILDER.comment("Duracion maxima en minutos de una grabacion de estacion (/radio recordfile).")
                 .defineInRange("maxRecordingMinutes", 15, 1, 120);
         BUILDER.pop();

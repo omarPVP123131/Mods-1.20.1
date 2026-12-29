@@ -688,11 +688,11 @@ public final class ModNetworking {
                         return;
                     }
                     var result = AudioStreamManager.submitRequest(
-                            player.getName().getString(), tuned.get(), payload.text());
+                            player.getServer(), player.getName().getString(), tuned.get(), payload.text());
                     player.displayClientMessage(result.ok()
                             ? RadioText.radio(result.message())
                             : RadioText.error(result.message()), true);
-                    if (result.ok()) {
+                    if (result.ok() && !result.autoAccepted()) {
                         notifyRequestArrived(player.getServer(), tuned.get(),
                                 player.getName().getString(), payload.text());
                     }

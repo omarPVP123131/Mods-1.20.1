@@ -206,28 +206,39 @@ public final class AudioStreamManager {
     public record PendingRequest(String playerName, String target, long epochMillis) {}
 
     /** Resultado de enviar una petición (mensaje listo para mostrar). */
-    public record RequestResult(boolean ok, Component message) {}
+    public record RequestResult(boolean ok, Component message, boolean autoAccepted) {}
 
     private static final int MAX_PENDING_REQUESTS = 16;
 
-    /** Envía una petición a la estación: queda en bandeja hasta que el DJ la apruebe. */
-    public static synchronized RequestResult submitRequest(String playerName, double frequency, String target) {
+    /** Envía una petición a la estación: con la autoaceptación activada entra directa a la
+     *  cola (misma vía que aprobarla a mano); si no, queda en bandeja hasta que el DJ la apruebe. */
+    public static synchronized RequestResult submitRequest(MinecraftServer server, String playerName, double frequency, String target) {
         double freq = RadioNetworkManager.normalizeFreq(frequency);
         AudioTargetValidator.Validation validation = AudioTargetValidator.validate(
                 target, AUDIO_DIR, youtubeEnabled(), genericLinksEnabled());
         if (!validation.valid()) {
-            return new RequestResult(false, validation.errorComponent());
+            return new RequestResult(false, validation.errorComponent(), false);
+        }
+        if (server != null && autoAcceptRequestsEnabled()) {
+            String clean = target.trim();
+            int added = enqueueRequests(server, freq, List.of(new TrackRequest(
+                    !sourceOf(clean).equals("local"), clean, clean)));
+            if (added > 0) {
+                return new RequestResult(true,
+                        RadioText.tr("command.radiotowers.request.auto_accepted", formatFrequency(freq)), true);
+            }
+            // Sin VoiceChat disponible la cola no admite la pista: cae a la bandeja manual.
         }
         List<PendingRequest> inbox = REQUESTS.computeIfAbsent(freq, ignored -> new ArrayList<>());
         synchronized (inbox) {
             if (inbox.size() >= MAX_PENDING_REQUESTS) {
                 return new RequestResult(false,
-                        RadioText.tr("command.radiotowers.request.full", formatFrequency(freq)));
+                        RadioText.tr("command.radiotowers.request.full", formatFrequency(freq)), false);
             }
             inbox.add(new PendingRequest(playerName == null ? "" : playerName, target.trim(), System.currentTimeMillis()));
         }
         return new RequestResult(true,
-                RadioText.tr("command.radiotowers.request.sent", formatFrequency(freq)));
+                RadioText.tr("command.radiotowers.request.sent", formatFrequency(freq)), false);
     }
 
     /** Etiquetas "jugador: destino" de las peticiones pendientes (para consola y pantalla). */
@@ -418,6 +429,14 @@ public final class AudioStreamManager {
     private static boolean autoDjEnabled() {
         try {
             return RadioTowersConfig.AUTO_DJ_ENABLED.get();
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    private static boolean autoAcceptRequestsEnabled() {
+        try {
+            return RadioTowersConfig.AUTO_ACCEPT_REQUESTS.get();
         } catch (RuntimeException ignored) {
             return false;
         }
