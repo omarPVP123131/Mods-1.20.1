@@ -54,6 +54,24 @@ public final class RadioNetworkManager {
     public record MicNode(ResourceKey<Level> dimension, BlockPos pos) {}
 
     private static final Map<String, TransmitterNode> TRANSMITTERS = new ConcurrentHashMap<>();
+    private static final Map<String, java.util.Set<TransmitterNode>> BY_FREQ = new ConcurrentHashMap<>();
+
+    private static String freqBucket(double frequency) {
+        return RadioNetworkSavedData.freqKey(frequency);
+    }
+
+    private static void indexAdd(TransmitterNode node) {
+        BY_FREQ.computeIfAbsent(freqBucket(node.frequency()), k -> ConcurrentHashMap.newKeySet()).add(node);
+    }
+
+    private static void indexRemove(TransmitterNode node) {
+        String bucket = freqBucket(node.frequency());
+        var set = BY_FREQ.get(bucket);
+        if (set != null) {
+            set.remove(node);
+            if (set.isEmpty()) BY_FREQ.remove(bucket, set);
+        }
+    }
     private static final Map<String, SpeakerNode> SPEAKERS = new ConcurrentHashMap<>();
     private static final Map<String, MicNode> STUDIO_MICS = new ConcurrentHashMap<>();
     private static final Map<UUID, Double> PLAYER_FREQUENCIES = new ConcurrentHashMap<>();
@@ -70,10 +88,12 @@ public final class RadioNetworkManager {
     public static void bindStorage(RadioNetworkSavedData data) {
         if (data == null) return;
         TRANSMITTERS.clear();
+        BY_FREQ.clear();
         SPEAKERS.clear();
         STUDIO_MICS.clear();
         for (TransmitterNode node : data.transmitters()) {
             TRANSMITTERS.put(key(node.dimension(), node.pos()), node);
+            indexAdd(node);
         }
         for (SpeakerNode node : data.speakers()) {
             SPEAKERS.put(key(node.dimension(), node.pos()), node);
@@ -105,13 +125,16 @@ public final class RadioNetworkManager {
         TransmitterNode node = new TransmitterNode(
                 dim, pos.immutable(), normalizeFreq(frequency), range, antennaHeight, hasTip, stationName, isRepeater, ownerId
         );
-        TRANSMITTERS.put(key(dim, pos), node);
+        TransmitterNode previous = TRANSMITTERS.put(key(dim, pos), node);
+        if (previous != null) indexRemove(previous);
+        indexAdd(node);
         RadioNetworkSavedData data = storage;
         if (data != null) data.putTransmitter(node);
     }
 
     public static void removeTransmitter(ResourceKey<Level> dim, BlockPos pos) {
-        TRANSMITTERS.remove(key(dim, pos));
+        TransmitterNode removed = TRANSMITTERS.remove(key(dim, pos));
+        if (removed != null) indexRemove(removed);
         RadioNetworkSavedData data = storage;
         if (data != null) data.removeTransmitter(dim, pos);
     }
@@ -120,7 +143,7 @@ public final class RadioNetworkManager {
     public static boolean canClaimFrequency(ResourceKey<Level> dim, BlockPos selfPos, double frequency, UUID actorId, boolean isOp) {
         if (isOp) return true;
         double freq = normalizeFreq(frequency);
-        for (TransmitterNode node : TRANSMITTERS.values()) {
+        for (TransmitterNode node : BY_FREQ.getOrDefault(freqBucket(freq), java.util.Set.of())) {
             if (node.isRepeater()) continue;
             if (node.dimension().equals(dim) && node.pos().equals(selfPos)) continue;
             if (Math.abs(node.frequency() - freq) < 0.05) {
@@ -202,7 +225,7 @@ public final class RadioNetworkManager {
         double freq = normalizeFreq(frequency);
         TransmitterNode best = null;
         double bestDist = Double.POSITIVE_INFINITY;
-        for (TransmitterNode node : TRANSMITTERS.values()) {
+        for (TransmitterNode node : BY_FREQ.getOrDefault(freqBucket(freq), java.util.Set.of())) {
             if ((excludedPos == null || !node.pos().equals(excludedPos))
                     && Math.abs(node.frequency() - freq) < 0.05 && node.inRange(dim, pos)) {
                 double d = node.distanceTo(dim, pos);
@@ -219,7 +242,7 @@ public final class RadioNetworkManager {
         double freq = normalizeFreq(frequency);
         TransmitterNode best = null;
         double bestDistSq = Double.POSITIVE_INFINITY;
-        for (TransmitterNode node : TRANSMITTERS.values()) {
+        for (TransmitterNode node : BY_FREQ.getOrDefault(freqBucket(freq), java.util.Set.of())) {
             if (!node.dimension().equals(dim)) continue;
             if (Math.abs(node.frequency() - freq) >= 0.05) continue;
             double distSq = node.pos().distSqr(pos);
@@ -288,6 +311,7 @@ public final class RadioNetworkManager {
     public static void clear() {
         storage = null;
         TRANSMITTERS.clear();
+        BY_FREQ.clear();
         SPEAKERS.clear();
         STUDIO_MICS.clear();
         PLAYER_FREQUENCIES.clear();

@@ -73,6 +73,12 @@ public class StudioMicBlock extends BaseEntityBlock {
             RadioVoicechatPlugin.refreshRouting(level.getServer());
             player.displayClientMessage(RadioText.microphone(RadioText.tr(
                     nextLive ? "message.radiotowers.mic.live" : "message.radiotowers.mic.muted")), true);
+            if (nextLive) {
+                RadioNetworkManager.findStudioTransmitterNear(level.dimension(), pos, 32.0)
+                        .ifPresent(node -> player.displayClientMessage(RadioText.microphone(RadioText.tr(
+                                "message.radiotowers.meter.mic.state",
+                                String.format(java.util.Locale.ROOT, "%.1f MHz", node.frequency()))), false));
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

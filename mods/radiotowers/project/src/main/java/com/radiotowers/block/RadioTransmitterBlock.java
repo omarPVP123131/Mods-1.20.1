@@ -122,7 +122,19 @@ public class RadioTransmitterBlock extends BaseEntityBlock {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof RadioTransmitterBlockEntity transmitter) {
             transmitter.setOwnerIdIfAbsent(player.getUUID());
-            openConsole(serverPlayer, transmitter);
+            if (player.isShiftKeyDown()) {
+                if (!transmitter.canEdit(player.getUUID(), player.hasPermissions(2))) {
+                    player.displayClientMessage(RadioText.tr(
+                            "message.radiotowers.error.not_owner"), true);
+                } else {
+                    transmitter.setPowered(!transmitter.isPowered());
+                    player.displayClientMessage(RadioText.tr(transmitter.isPowered()
+                            ? "message.radiotowers.status.active"
+                            : "message.radiotowers.status.inactive"), true);
+                }
+            } else {
+                openConsole(serverPlayer, transmitter);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
