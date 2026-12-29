@@ -36,6 +36,7 @@ public final class RadioHud {
         private static boolean speakerNearCache;
         private static long lastCarryCheckMs;
         private static boolean carriesCache;
+        private static long lastCardClickMs;
 
         /** Lleva la radio portatil o el sintetizador encima (inventario/mano/cinturion), cacheado 1s
          *  para no recorrer el inventario en cada frame. */
@@ -186,10 +187,11 @@ public final class RadioHud {
         }
 
         /** Clic derecho sobre la tarjetita: silencio/restaurar (como la tecla M).
-         *  Clic central: copia la pista actual al portapapeles. */
+         *  Clic central: copia la pista actual al portapapeles.
+         *  Doble clic izquierdo: abre la radio portatil/sintetizador llevados encima. */
         @SubscribeEvent
         public static void onMouseClick(InputEvent.MouseButton.Pre event) {
-            if (event.getButton() != 1 && event.getButton() != 2) return;
+            if (event.getButton() < 0 || event.getButton() > 2) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.screen != null) return;
             StationStatePayload state = ClientScreenOpener.lastHudState();
@@ -206,6 +208,18 @@ public final class RadioHud {
             if (mx < origin[0] || mx > origin[0] + 214 || my < origin[1] || my > origin[1] + 34) return;
             if (event.getButton() == 1) {
                 RadioClientKeybinds.toggleMute();
+            } else if (event.getButton() == 0) {
+                long nowMs = System.currentTimeMillis();
+                boolean doubleClick = nowMs - lastCardClickMs < 300;
+                lastCardClickMs = doubleClick ? 0 : nowMs;
+                if (!doubleClick) return;
+                if (!RadioClientKeybinds.carries(mc.player, ModItems.PORTABLE_RADIO.get())
+                        && !RadioClientKeybinds.carries(mc.player, ModItems.DIMENSIONAL_SYNTHESIZER.get())) {
+                    return;
+                }
+                PacketDistributor.sendToServer(new RadioActionPayload(
+                        RadioActionPayload.Action.OPEN_PORTABLE, BlockPos.ZERO, 98.5, true, 100, ""
+                ));
             } else if (state.current() != null && !state.current().isBlank()) {
                 mc.keyboardHandler.setClipboard(RadioUi.parseTrackLabel(state.current()).title());
                 mc.player.displayClientMessage(
