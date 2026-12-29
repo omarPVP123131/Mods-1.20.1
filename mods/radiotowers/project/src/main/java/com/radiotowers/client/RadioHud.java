@@ -33,6 +33,20 @@ public final class RadioHud {
         private static long lastSpeakerCheckMs;
         private static double lastSpeakerFreq = Double.NaN;
         private static boolean speakerNearCache;
+        private static long lastCarryCheckMs;
+        private static boolean carriesCache;
+
+        /** Lleva la radio portatil o el sintetizador encima (inventario/mano/cinturion), cacheado 1s
+         *  para no recorrer el inventario en cada frame. */
+        private static boolean carriesCached(Minecraft mc) {
+            long now = System.currentTimeMillis();
+            if (now - lastCarryCheckMs > 1000) {
+                lastCarryCheckMs = now;
+                carriesCache = RadioClientKeybinds.carries(mc.player, ModItems.PORTABLE_RADIO.get())
+                        || RadioClientKeybinds.carries(mc.player, ModItems.DIMENSIONAL_SYNTHESIZER.get());
+            }
+            return carriesCache;
+        }
 
         /** Hay un altavoz cerca (radio de 3, altura 2) en la frecuencia indicada, escaneado cada segundo. */
         private static boolean speakerNear(Minecraft mc, double freq) {
@@ -71,9 +85,8 @@ public final class RadioHud {
             if (state == null) return;
             if (System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() > MAX_STATE_AGE_MS) return;
             if (ClientStationAliases.hudHidden()) return;
-            boolean carriesRadio = RadioClientKeybinds.carries(mc.player, ModItems.PORTABLE_RADIO.get())
-                    || RadioClientKeybinds.carries(mc.player, ModItems.DIMENSIONAL_SYNTHESIZER.get());
-            if (!carriesRadio && !speakerNear(mc, state.frequency())) return;
+            boolean hearing = state.signal() > 0.0 && state.current() != null && !state.current().isBlank();
+            if (!carriesCached(mc) && !hearing && !speakerNear(mc, state.frequency())) return;
 
             GuiGraphics g = event.getGuiGraphics();
             var font = mc.font;

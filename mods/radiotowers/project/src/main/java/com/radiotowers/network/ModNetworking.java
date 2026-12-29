@@ -95,12 +95,30 @@ public final class ModNetworking {
         }
     }
 
+    private static long listenersCacheSecond = -1;
+    private static final Map<String, Integer> listenersCache = new java.util.HashMap<>();
+
+    /** Oyentes en una frecuencia, cacheado por segundo: el HUD pide el estado cada segundo
+     *  para cada jugador sintonizado y sin esto cada llamada recorria a todos los jugadores. */
     private static int countListeners(ServerPlayer viewer, double freq) {
         if (viewer.getServer() == null) return 0;
+        String key = RadioNetworkSavedData.freqKey(freq);
+        long second = System.currentTimeMillis() / 1000;
+        synchronized (listenersCache) {
+            if (second != listenersCacheSecond) {
+                listenersCacheSecond = second;
+                listenersCache.clear();
+            }
+            Integer cached = listenersCache.get(key);
+            if (cached != null) return cached;
+        }
         long n = viewer.getServer().getPlayerList().getPlayers().stream()
                 .filter(p -> RadioNetworkManager.getPlayerFrequency(p.getUUID())
                         .map(f2 -> Math.abs(f2 - freq) < 0.05).orElse(false))
                 .count();
+        synchronized (listenersCache) {
+            listenersCache.put(key, (int) n);
+        }
         return (int) n;
     }
 
@@ -116,7 +134,7 @@ public final class ModNetworking {
                 sigOpt.map(s -> s.node().stationName()).orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal")),
                 sigOpt.isPresent() ? AudioStreamManager.getActiveLabel(freq) : "",
                 sigOpt.isPresent() && AudioStreamManager.isPaused(freq),
-                sigOpt.isPresent() ? AudioStreamManager.getQueueLabels(freq) : List.of(),
+                sigOpt.isPresent() ? java.util.Collections.nCopies(AudioStreamManager.getQueueSize(freq), "") : List.of(),
                 sigOpt.map(Reception.Signal::quality).orElse(0.0),
                 sigOpt.map(Reception.Signal::distance).orElse(0),
                 link,
@@ -131,9 +149,9 @@ public final class ModNetworking {
                 sigOpt.isPresent() ? (int) Math.max(0, AudioStreamManager.getPositionSeconds(freq)) : 0,
                 sigOpt.isPresent() ? (int) AudioStreamManager.getDurationSeconds(freq) : -1,
                 AudioStreamManager.isShuffle(freq),
-                sigOpt.isPresent() ? AudioStreamManager.getPendingRequestLabels(freq) : List.of(),
+                List.of(),
                 RadioNetworkManager.getPlayerVolume(player.getUUID()),
-                sigOpt.isPresent() ? recentLabels(player, freq) : List.of(),
+                List.of(),
                 countListeners(player, freq)
         ));
     }

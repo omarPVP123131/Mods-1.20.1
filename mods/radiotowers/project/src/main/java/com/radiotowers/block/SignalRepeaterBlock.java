@@ -3,7 +3,10 @@ package com.radiotowers.block;
 import com.mojang.serialization.MapCodec;
 import com.radiotowers.blockentity.SignalRepeaterBlockEntity;
 import com.radiotowers.registry.ModBlockEntities;
+import com.radiotowers.audio.AudioStreamManager;
+import com.radiotowers.radio.RadioNetworkManager;
 import com.radiotowers.util.RadioText;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
@@ -72,6 +75,21 @@ public class SignalRepeaterBlock extends BaseEntityBlock {
                             ? "message.radiotowers.repeater.linked"
                             : "message.radiotowers.repeater.searching"),
                     freq, (int) repeater.getRange())), true);
+            if (repeater.isLinked() && player instanceof ServerPlayer serverPlayer) {
+                double freqValue = repeater.getFrequency();
+                String playing = AudioStreamManager.getActiveLabel(freqValue);
+                player.displayClientMessage(RadioText.repeater(playing.isEmpty()
+                        ? RadioText.tr("message.radiotowers.meter.nothing")
+                        : RadioText.tr("message.radiotowers.meter.now_playing", playing)), false);
+                player.displayClientMessage(RadioText.repeater(RadioText.tr(
+                        "message.radiotowers.meter.queue", AudioStreamManager.getQueueSize(freqValue))), false);
+                long listeners = level.getServer().getPlayerList().getPlayers().stream()
+                        .filter(p -> RadioNetworkManager.getPlayerFrequency(p.getUUID())
+                                .map(fv -> Math.abs(fv - freqValue) < 0.05).orElse(false))
+                        .count();
+                player.displayClientMessage(RadioText.repeater(RadioText.tr(
+                        "message.radiotowers.meter.listeners", listeners)), false);
+            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
