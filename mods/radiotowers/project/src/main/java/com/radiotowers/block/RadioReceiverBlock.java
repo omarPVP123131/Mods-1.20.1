@@ -6,6 +6,7 @@ import com.radiotowers.blockentity.RadioReceiverBlockEntity;
 import com.radiotowers.network.ModNetworking;
 import com.radiotowers.network.OpenRadioScreenPayload;
 import com.radiotowers.radio.RadioNetworkManager;
+import com.radiotowers.radio.RadioNetworkSavedData;
 import com.radiotowers.radio.Reception;
 import com.radiotowers.util.RadioText;
 import com.radiotowers.voice.RadioVoicechatPlugin;
@@ -54,6 +55,7 @@ public class RadioReceiverBlock extends BaseEntityBlock {
                 && level.getBlockEntity(pos) instanceof RadioReceiverBlockEntity receiver) {
             if (receiver.isPowered()) {
                 RadioNetworkManager.tunePlayer(serverPlayer.getUUID(), receiver.getFrequency());
+                RadioNetworkSavedData.recordTuned(serverPlayer.getServer(), serverPlayer.getUUID(), receiver.getFrequency(), false);
                 RadioNetworkManager.setPlayerVolume(serverPlayer.getUUID(), receiver.getVolume());
             } else {
                 RadioNetworkManager.untunePlayer(serverPlayer.getUUID());

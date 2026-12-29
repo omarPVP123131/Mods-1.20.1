@@ -42,8 +42,8 @@ class StationPayloadsTest {
         StationDirectoryPayload directory = new StationDirectoryPayload(
                 true,
                 List.of(
-                        new StationDirectoryPayload.Entry(98.5, "Quantum FM", -1, 5, false, false, true, "Nether"),
-                        new StationDirectoryPayload.Entry(91.1, "SOS", 42, 4, true, true, false, "")
+                        new StationDirectoryPayload.Entry(98.5, "Quantum FM", -1, 5, false, false, true, "Nether", 4),
+                        new StationDirectoryPayload.Entry(91.1, "SOS", 42, 4, true, true, false, "", 0)
                 )
         );
 

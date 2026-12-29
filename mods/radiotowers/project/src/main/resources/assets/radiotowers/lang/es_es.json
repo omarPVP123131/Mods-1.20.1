@@ -425,8 +425,8 @@
   "command.radiotowers.help.header": "Comandos del mod de radio:",
   "command.radiotowers.help.player": "— Jugador —",
   "command.radiotowers.help.op": "— Operador del servidor —",
-  "command.radiotowers.help.tune": "/radio tune <frecuencia> — Sintoniza una frecuencia (sugiere emisoras activas)",
-  "command.radiotowers.help.vol": "/radio vol <0-100> — Fija tu volumen de escucha",
+  "command.radiotowers.help.tune": "/radio tune [frecuencia] — Sintoniza (sugiere emisoras) o muestra tu frecuencia actual",
+  "command.radiotowers.help.vol": "/radio vol [0-100] — Fija tu volumen o muestra el actual",
   "command.radiotowers.help.off": "/radio off — Deja de escuchar la radio",
   "command.radiotowers.help.status": "/radio status — Emisoras activas con distancia y alcance",
   "command.radiotowers.help.nowplaying": "/radio nowplaying <frecuencia> — Qué suena en una frecuencia",
@@ -450,5 +450,15 @@
   "command.radiotowers.help.emergency": "/radio emergency <mensaje> — Alerta global en la frecuencia de emergencia",
   "command.radiotowers.help.stop": "/radio stop <frecuencia> — Detiene el audio de una frecuencia",
   "command.radiotowers.status.distance": " · a %s m",
-  "screen.radiotowers.transmitter.listeners": "Oyentes: %s"
+  "screen.radiotowers.transmitter.listeners": "Oyentes: %s",
+  "command.radiotowers.tuned_none": "No estás sintonizado a ninguna frecuencia. Usa /radio tune <frecuencia>.",
+  "command.radiotowers.volume_current": "Tu volumen: %s %s%%",
+  "command.radiotowers.recent.header": "Tus últimas emisoras:",
+  "command.radiotowers.recent.empty": "Aún no has sintonizado ninguna emisora.",
+  "command.radiotowers.recent.node": "%s — %s",
+  "command.radiotowers.shufflequeue.ok": "Cola mezclada.",
+  "command.radiotowers.help.recent": "/radio recent — Tus últimas emisoras sintonizadas",
+  "command.radiotowers.help.shufflequeue": "/radio shufflequeue <frecuencia> — Mezcla el orden de la cola",
+  "screen.radiotowers.transmitter.queue.next": "Siguiente: %s",
+  "screen.radiotowers.directory.listeners": "%s oyentes"
 }

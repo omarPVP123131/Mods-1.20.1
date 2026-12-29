@@ -925,6 +925,10 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             String summary = queue.isEmpty()
                     ? RadioText.str(KEY + "queue.empty")
                     : RadioText.str(KEY + "queue.summary", queue.size());
+            if (!queue.isEmpty()) {
+                summary += " \u00b7 " + RadioText.str(KEY + "queue.next",
+                        RadioUi.trim(font, RadioUi.parseTrackLabel(queue.get(0)).title(), 60));
+            }
             RadioUi.text(g, font, RadioUi.trim(font, summary, 158), left + 15, top + 180, RadioUi.MUTED);
             if (!requests.isEmpty()) {
                 String reqText = requests.size() > 1

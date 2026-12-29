@@ -167,6 +167,13 @@ public final class RadioAudioEngine<T, C> {
         return true;
     }
 
+    public synchronized boolean shuffleQueue(double frequency) {
+        Slot<T, C> slot = slots.get(normalize(frequency));
+        if (slot == null || slot.queue.size() < 2) return false;
+        java.util.Collections.shuffle(slot.queue);
+        return true;
+    }
+
     public synchronized boolean replaceQueuedTrack(
             double frequency, Predicate<T> matcher, List<T> replacements, C context
     ) {

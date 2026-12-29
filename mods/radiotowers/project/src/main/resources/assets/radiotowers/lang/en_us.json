@@ -425,8 +425,8 @@
   "command.radiotowers.help.header": "Radio mod commands:",
   "command.radiotowers.help.player": "— Player —",
   "command.radiotowers.help.op": "— Server operator —",
-  "command.radiotowers.help.tune": "/radio tune <frequency> — Tune to a frequency (suggests live stations)",
-  "command.radiotowers.help.vol": "/radio vol <0-100> — Set your listening volume",
+  "command.radiotowers.help.tune": "/radio tune [frequency] — Tune (suggests stations) or show your current frequency",
+  "command.radiotowers.help.vol": "/radio vol [0-100] — Set your volume or show the current one",
   "command.radiotowers.help.off": "/radio off — Stop listening to the radio",
   "command.radiotowers.help.status": "/radio status — Active stations with distance and range",
   "command.radiotowers.help.nowplaying": "/radio nowplaying <frequency> — What is playing on a frequency",
@@ -450,5 +450,15 @@
   "command.radiotowers.help.emergency": "/radio emergency <message> — Global alert on the emergency frequency",
   "command.radiotowers.help.stop": "/radio stop <frequency> — Stop a frequency's audio",
   "command.radiotowers.status.distance": " · %s m away",
-  "screen.radiotowers.transmitter.listeners": "Listeners: %s"
+  "screen.radiotowers.transmitter.listeners": "Listeners: %s",
+  "command.radiotowers.tuned_none": "You are not tuned to any frequency. Use /radio tune <frequency>.",
+  "command.radiotowers.volume_current": "Your volume: %s %s%%",
+  "command.radiotowers.recent.header": "Your most recent stations:",
+  "command.radiotowers.recent.empty": "You have not tuned to any station yet.",
+  "command.radiotowers.recent.node": "%s — %s",
+  "command.radiotowers.shufflequeue.ok": "Queue shuffled.",
+  "command.radiotowers.help.recent": "/radio recent — Your most recently tuned stations",
+  "command.radiotowers.help.shufflequeue": "/radio shufflequeue <frequency> — Shuffle the queue order",
+  "screen.radiotowers.transmitter.queue.next": "Up next: %s",
+  "screen.radiotowers.directory.listeners": "%s listeners"
 }

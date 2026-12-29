@@ -69,18 +69,38 @@ public final class RadioCommands {
                             var src = ctx.getSource();
                             src.sendSuccess(() -> radio("command.radiotowers.help.header"), false);
                             src.sendSuccess(() -> radio("command.radiotowers.help.player"), false);
-                            for (String cmd : List.of("tune", "vol", "off", "status", "nowplaying", "list", "record", "recordnow", "help")) {
+                            for (String cmd : List.of("tune", "vol", "off", "status", "nowplaying", "recent", "list", "record", "recordnow", "help")) {
                                 src.sendSuccess(() -> radio("command.radiotowers.help." + cmd), false);
                             }
                             if (src.hasPermission(2)) {
                                 src.sendSuccess(() -> radio("command.radiotowers.help.op"), false);
-                                for (String cmd : List.of("play", "stream", "queue", "skip", "pause", "resume", "rewind", "forward", "clearqueue", "playlist", "tools", "requests", "recordfile", "emergency", "stop")) {
+                                for (String cmd : List.of("play", "stream", "queue", "skip", "pause", "resume", "rewind", "forward", "clearqueue", "shufflequeue", "playlist", "tools", "requests", "recordfile", "emergency", "stop")) {
                                     src.sendSuccess(() -> radio("command.radiotowers.help." + cmd), false);
                                 }
                             }
                             return 1;
                         }))
                 .then(Commands.literal("tune")
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            var current = RadioNetworkManager.getPlayerFrequency(player.getUUID());
+                            if (current.isEmpty()) {
+                                ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned_none"), false);
+                            } else {
+                                double freq = current.get();
+                                var signal = Reception.find(player, player.level().dimension(), player.blockPosition(), freq);
+                                if (signal.isPresent()) {
+                                    String station = signal.get().node().stationName();
+                                    String playing = AudioStreamManager.getActiveLabel(freq);
+                                    ctx.getSource().sendSuccess(() -> playing.isEmpty()
+                                            ? radio("command.radiotowers.tuned_station", freqCopy(freq), station)
+                                            : radio("command.radiotowers.tuned_playing", freqCopy(freq), station, playing), false);
+                                } else {
+                                    ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned", freqCopy(freq)), false);
+                                }
+                            }
+                            return 1;
+                        })
                         .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
                                 .suggests((sctx, builder) -> {
                                     var seen = new java.util.LinkedHashSet<String>();
@@ -95,6 +115,7 @@ public final class RadioCommands {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     double freq = RadioNetworkManager.normalizeFreq(DoubleArgumentType.getDouble(ctx, "frequency"));
                                     RadioNetworkManager.tunePlayer(player.getUUID(), freq);
+                                    RadioNetworkSavedData.recordTuned(ctx.getSource().getServer(), player.getUUID(), freq, true);
                                     RadioVoicechatPlugin.refreshRouting(ctx.getSource().getServer());
                                     var signal = Reception.find(player, player.level().dimension(), player.blockPosition(), freq);
                                     if (signal.isPresent()) {
@@ -109,11 +130,19 @@ public final class RadioCommands {
                                     return 1;
                                 })))
                 .then(Commands.literal("vol")
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            int vol = RadioNetworkManager.getPlayerVolume(player.getUUID());
+                            String bar = "\u2588".repeat(vol / 10) + "\u2591".repeat(10 - vol / 10);
+                            ctx.getSource().sendSuccess(() -> radio("command.radiotowers.volume_current", bar, vol), false);
+                            return 1;
+                        })
                         .then(Commands.argument("volume", IntegerArgumentType.integer(0, 100))
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     int vol = IntegerArgumentType.getInteger(ctx, "volume");
                                     RadioNetworkManager.setPlayerVolume(player.getUUID(), vol);
+                                    RadioNetworkSavedData.recordVolume(player.getServer(), player.getUUID(), vol);
                                     RadioVoicechatPlugin.refreshRouting(ctx.getSource().getServer());
                                     ctx.getSource().sendSuccess(() -> radio("command.radiotowers.volume", vol), false);
                                     return 1;
@@ -160,6 +189,24 @@ public final class RadioCommands {
                                             : radio("command.radiotowers.nowplaying.playing", label, q), false);
                                     return 1;
                                 })))
+                .then(Commands.literal("recent")
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            var recents = RadioNetworkSavedData.get(ctx.getSource().getServer()).getRecentStations(player.getUUID());
+                            if (recents.isEmpty()) {
+                                ctx.getSource().sendSuccess(() -> radio("command.radiotowers.recent.empty"), false);
+                                return 0;
+                            }
+                            ctx.getSource().sendSuccess(() -> radio("command.radiotowers.recent.header"), false);
+                            for (double freq : recents) {
+                                String station = Reception.find(player, player.level().dimension(), player.blockPosition(), freq)
+                                        .map(s -> s.node().stationName())
+                                        .orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal"));
+                                var line = RadioText.tr("command.radiotowers.recent.node", freqCopy(freq), station);
+                                ctx.getSource().sendSuccess(() -> line, false);
+                            }
+                            return recents.size();
+                        }))
                 .then(Commands.literal("list")
                         .executes(ctx -> {
                             List<String> files = AudioStreamManager.listLocalAudioFiles();
@@ -263,6 +310,16 @@ public final class RadioCommands {
                                     AudioStreamManager.clearQueue(DoubleArgumentType.getDouble(ctx, "frequency"));
                                     ctx.getSource().sendSuccess(() -> radio("message.radiotowers.status.queue_cleared"), false);
                                     return 1;
+                                })))
+                .then(Commands.literal("shufflequeue")
+                        .requires(src -> src.hasPermission(2))
+                        .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                .executes(ctx -> {
+                                    boolean ok = AudioStreamManager.shuffleQueue(DoubleArgumentType.getDouble(ctx, "frequency"));
+                                    ctx.getSource().sendSuccess(() -> radio(ok
+                                            ? "command.radiotowers.shufflequeue.ok"
+                                            : "command.radiotowers.no_active"), false);
+                                    return ok ? 1 : 0;
                                 })))
                 .then(Commands.literal("record")
                         .then(Commands.argument("target", StringArgumentType.string())

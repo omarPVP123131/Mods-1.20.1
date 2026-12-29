@@ -19,7 +19,8 @@ public record StationDirectoryPayload(boolean dimensionalActive, List<Entry> sta
             boolean viaRepeater,
             boolean emergency,
             boolean dimensional,
-            String dimensionLabel
+            String dimensionLabel,
+            int listeners
     ) {
         public static final StreamCodec<ByteBuf, Entry> STREAM_CODEC = StreamCodec.of(
                 (buf, e) -> {
@@ -31,6 +32,7 @@ public record StationDirectoryPayload(boolean dimensionalActive, List<Entry> sta
                     ByteBufCodecs.BOOL.encode(buf, e.emergency);
                     ByteBufCodecs.BOOL.encode(buf, e.dimensional);
                     ByteBufCodecs.stringUtf8(32).encode(buf, e.dimensionLabel);
+                    ByteBufCodecs.VAR_INT.encode(buf, e.listeners);
                 },
                 buf -> new Entry(
                         ByteBufCodecs.DOUBLE.decode(buf),
@@ -40,7 +42,8 @@ public record StationDirectoryPayload(boolean dimensionalActive, List<Entry> sta
                         ByteBufCodecs.BOOL.decode(buf),
                         ByteBufCodecs.BOOL.decode(buf),
                         ByteBufCodecs.BOOL.decode(buf),
-                        ByteBufCodecs.stringUtf8(32).decode(buf)
+                        ByteBufCodecs.stringUtf8(32).decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf)
                 )
         );
     }

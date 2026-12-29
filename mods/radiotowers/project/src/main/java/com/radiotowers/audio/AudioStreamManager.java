@@ -571,6 +571,10 @@ public final class AudioStreamManager {
         return ENGINE.moveQueued(frequency, fromIndex, toIndex);
     }
 
+    public static synchronized boolean shuffleQueue(double frequency) {
+        return ENGINE.shuffleQueue(frequency);
+    }
+
     public static synchronized boolean skip(MinecraftServer server, double frequency) {
         return ENGINE.skip(frequency);
     }

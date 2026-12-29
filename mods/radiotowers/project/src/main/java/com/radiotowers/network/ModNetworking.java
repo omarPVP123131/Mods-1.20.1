@@ -375,6 +375,7 @@ public final class ModNetworking {
                         rx.setPowered(payload.powered());
                         if (payload.powered()) {
                             RadioNetworkManager.tunePlayer(player.getUUID(), rx.getFrequency());
+                            RadioNetworkSavedData.recordTuned(player.getServer(), player.getUUID(), rx.getFrequency(), false);
                             RadioNetworkManager.setPlayerVolume(player.getUUID(), rx.getVolume());
                         } else {
                             RadioNetworkManager.untunePlayer(player.getUUID());
@@ -385,6 +386,7 @@ public final class ModNetworking {
                 }
                 case SET_VOLUME -> {
                     if (payload.volume() >= 0) RadioNetworkManager.setPlayerVolume(player.getUUID(), payload.volume());
+                    RadioNetworkSavedData.recordVolume(player.getServer(), player.getUUID(), payload.volume());
                     RadioVoicechatPlugin.refreshRouting(player.getServer());
                     pushState(player);
                 }
@@ -392,6 +394,10 @@ public final class ModNetworking {
                     if (payload.volume() >= 0) RadioNetworkManager.setPlayerVolume(player.getUUID(), payload.volume());
                     if (payload.powered()) {
                         RadioNetworkManager.tunePlayer(player.getUUID(), payload.frequency());
+                        RadioNetworkSavedData.recordTuned(player.getServer(), player.getUUID(), payload.frequency(), payload.volume() < 0);
+                        if (payload.volume() >= 0) {
+                            RadioNetworkSavedData.recordVolume(player.getServer(), player.getUUID(), payload.volume());
+                        }
                     } else {
                         RadioNetworkManager.untunePlayer(player.getUUID());
                     }
@@ -667,7 +673,7 @@ public final class ModNetworking {
                         String dimLabel = isCrossDim ? formatDimension(node.dimension()) : "";
                         entries.add(new StationDirectoryPayload.Entry(
                                 node.frequency(), node.stationName(), dist, bars, node.isRepeater(),
-                                isEmerg, !inLocalRange, dimLabel
+                                isEmerg, !inLocalRange, dimLabel, countListeners(player, node.frequency())
                         ));
                     }
                     entries.sort(Comparator.comparing((StationDirectoryPayload.Entry e) -> e.dimensional())
