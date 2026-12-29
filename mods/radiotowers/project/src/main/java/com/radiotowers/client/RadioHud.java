@@ -197,8 +197,12 @@ public final class RadioHud {
             if (System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() > MAX_STATE_AGE_MS) return;
             if (ClientStationAliases.hudHidden()) return;
             int[] origin = cardOrigin(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
-            double mx = event.getMouseX();
-            double my = event.getMouseY();
+            // MouseButton no trae coordenadas: se toman del raton y se escalan a GUI.
+            var window = mc.getWindow();
+            double mx = window.getWidth() > 0
+                    ? mc.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getWidth() : 0;
+            double my = window.getHeight() > 0
+                    ? mc.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getHeight() : 0;
             if (mx < origin[0] || mx > origin[0] + 214 || my < origin[1] || my > origin[1] + 34) return;
             if (event.getButton() == 1) {
                 RadioClientKeybinds.toggleMute();
