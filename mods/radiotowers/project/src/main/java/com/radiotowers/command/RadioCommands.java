@@ -58,6 +58,12 @@ public final class RadioCommands {
                 .withColor(ChatFormatting.YELLOW));
     }
 
+    /** Etiqueta de lo que suena; al hacer clic copia el texto (util para buscarlo/pegarlo). */
+    private static Component labelCopy(String label) {
+        return Component.literal(label).withStyle(s -> s
+                .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, label)));
+    }
+
     private static Component radio(String key, Object... args) {
         return RadioText.radio(key, args);
     }
@@ -69,7 +75,7 @@ public final class RadioCommands {
                             var src = ctx.getSource();
                             src.sendSuccess(() -> radio("command.radiotowers.help.header"), false);
                             src.sendSuccess(() -> radio("command.radiotowers.help.player"), false);
-                            for (String cmd : List.of("tune", "vol", "off", "status", "nowplaying", "recent", "list", "record", "recordnow", "help")) {
+                            for (String cmd : List.of("tune", "vol", "off", "status", "nowplaying", "recent", "radioalias", "radiosleep", "list", "record", "recordnow", "help")) {
                                 src.sendSuccess(() -> radio("command.radiotowers.help." + cmd), false);
                             }
                             if (src.hasPermission(2)) {
@@ -94,7 +100,7 @@ public final class RadioCommands {
                                     String playing = AudioStreamManager.getActiveLabel(freq);
                                     ctx.getSource().sendSuccess(() -> playing.isEmpty()
                                             ? radio("command.radiotowers.tuned_station", freqCopy(freq), station)
-                                            : radio("command.radiotowers.tuned_playing", freqCopy(freq), station, playing), false);
+                                            : radio("command.radiotowers.tuned_playing", freqCopy(freq), station, labelCopy(playing)), false);
                                 } else {
                                     ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned", freqCopy(freq)), false);
                                 }
@@ -123,7 +129,7 @@ public final class RadioCommands {
                                         String playing = AudioStreamManager.getActiveLabel(freq);
                                         ctx.getSource().sendSuccess(() -> playing.isEmpty()
                                                 ? radio("command.radiotowers.tuned_station", freqCopy(freq), station)
-                                                : radio("command.radiotowers.tuned_playing", freqCopy(freq), station, playing), false);
+                                                : radio("command.radiotowers.tuned_playing", freqCopy(freq), station, labelCopy(playing)), false);
                                     } else {
                                         ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned", freqCopy(freq)), false);
                                     }
@@ -150,9 +156,15 @@ public final class RadioCommands {
                 .then(Commands.literal("off")
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            var current = RadioNetworkManager.getPlayerFrequency(player.getUUID());
+                            String station = current.map(f2 -> Reception.find(player, player.level().dimension(), player.blockPosition(), f2)
+                                    .map(s -> s.node().stationName())
+                                    .orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal"))).orElse("");
                             RadioNetworkManager.untunePlayer(player.getUUID());
                             RadioVoicechatPlugin.refreshRouting(ctx.getSource().getServer());
-                            ctx.getSource().sendSuccess(() -> radio("command.radiotowers.off"), false);
+                            ctx.getSource().sendSuccess(() -> current.isEmpty() || station.isEmpty()
+                                    ? radio("command.radiotowers.off")
+                                    : radio("command.radiotowers.off_station", freqCopy(current.get()), station), false);
                             return 1;
                         }))
                 .then(Commands.literal("status")
@@ -186,7 +198,7 @@ public final class RadioCommands {
                                     int q = AudioStreamManager.getQueueSize(freq);
                                     ctx.getSource().sendSuccess(() -> label.isEmpty()
                                             ? radio("command.radiotowers.nowplaying.none")
-                                            : radio("command.radiotowers.nowplaying.playing", label, q), false);
+                                            : radio("command.radiotowers.nowplaying.playing", labelCopy(label), q), false);
                                     return 1;
                                 })))
                 .then(Commands.literal("recent")

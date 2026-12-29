@@ -149,7 +149,9 @@ public class StationDirectoryScreen extends RadioScreenBase {
             String lis = e.listeners() > 0 ? RadioText.str(KEY + "listeners", e.listeners()) : "";
             int lisW = lis.isEmpty() ? 0 : font.width(lis) + 8;
             int rightLimit = getX() + width - 34 - font.width(distance) - lisW;
-            RadioUi.text(g, font, RadioUi.trim(font, e.name(), Math.max(20, rightLimit - textX)), textX, y, color);
+            String shownName = ClientStationAliases.get(e.frequency());
+            if (shownName == null || shownName.isBlank()) shownName = e.name();
+            RadioUi.text(g, font, RadioUi.trim(font, shownName, Math.max(20, rightLimit - textX)), textX, y, color);
             RadioUi.textRight(g, font, distance, getX() + width - 34, y,
                     e.dimensional() ? RadioUi.DIMENSIONAL : RadioUi.MUTED);
             if (!lis.isEmpty()) {

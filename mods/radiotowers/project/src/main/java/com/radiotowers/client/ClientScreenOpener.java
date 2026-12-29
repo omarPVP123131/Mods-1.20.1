@@ -47,7 +47,14 @@ public final class ClientScreenOpener {
     }
 
     public static void updateStationState(StationStatePayload payload) {
+        StationStatePayload previous = lastHudState;
         lastHudState = payload;
+        if (previous != null && payload.powered()
+                && Math.abs(previous.frequency() - payload.frequency()) > 0.001) {
+            Minecraft.getInstance().getSoundManager().play(
+                    net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.2F));
+        }
         lastHudStamp = System.currentTimeMillis();
         var screen = Minecraft.getInstance().screen;
         if (screen instanceof RadioTransmitterScreen txScreen) {

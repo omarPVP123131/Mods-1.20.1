@@ -460,5 +460,14 @@
   "command.radiotowers.help.recent": "/radio recent — Tus últimas emisoras sintonizadas",
   "command.radiotowers.help.shufflequeue": "/radio shufflequeue <frecuencia> — Mezcla el orden de la cola",
   "screen.radiotowers.transmitter.queue.next": "Siguiente: %s",
-  "screen.radiotowers.directory.listeners": "%s oyentes"
+  "screen.radiotowers.directory.listeners": "%s oyentes",
+  "message.radiotowers.alias_set": "Alias guardado para el %s: %s",
+  "message.radiotowers.alias_cleared": "Alias borrado para el %s.",
+  "message.radiotowers.sleep_set": "La radio se apagará en %s minutos.",
+  "message.radiotowers.sleep_off": "Temporizador de apagado desactivado.",
+  "message.radiotowers.sleep_done": "Temporizador cumplido: la radio se ha apagado.",
+  "command.radiotowers.help.radioalias": "/radioalias <frecuencia> <nombre|clear> — Alias local para una emisora (solo lo ves tú)",
+  "command.radiotowers.help.radiosleep": "/radiosleep <minutos> — Apaga sola la radio tras N minutos (0 cancela)",
+  "command.radiotowers.off_station": "Has dejado de escuchar el %s (%s)",
+  "screen.radiotowers.receiver.listeners": "%s oyentes"
 }

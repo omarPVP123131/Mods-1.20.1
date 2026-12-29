@@ -24,6 +24,7 @@ public class RadioReceiverScreen extends RadioScreenBase {
     private int volume;
     private double signalQuality;
     private int distanceMeters;
+    private int listeners;
     private StationStatePayload.Link link;
     private String stationName;
     private String streamLabel;
@@ -97,7 +98,9 @@ public class RadioReceiverScreen extends RadioScreenBase {
     public void applyState(StationStatePayload state) {
         this.frequency = state.frequency();
         this.powered = state.powered();
-        this.stationName = state.stationName();
+        String alias = ClientStationAliases.get(state.frequency());
+        this.stationName = alias != null && !alias.isBlank() ? alias : state.stationName();
+        this.listeners = state.listeners();
         this.streamLabel = state.current();
         this.paused = state.paused();
         this.queue = List.copyOf(state.queue());
@@ -193,6 +196,9 @@ public class RadioReceiverScreen extends RadioScreenBase {
                 badgeFg = RadioUi.GOOD;
                 detail = RadioText.str(KEY + "detail.tower_distance", distanceMeters);
             }
+        }
+        if (powered && bars > 0 && listeners > 0) {
+            detail += " \u00b7 " + RadioText.str(KEY + "listeners", listeners);
         }
 
         int nameMaxW = 228;

@@ -77,8 +77,10 @@ public final class RadioHud {
             boolean showVolume = state.volume() < 100 || now - lastVolumeAdjustMs < 2_000;
             String volText = state.volume() + "%";
             int rightReserve = 30 + (showVolume ? font.width(volText) + 6 : 0);
+            String stationShown = ClientStationAliases.get(state.frequency());
+            if (stationShown == null || stationShown.isBlank()) stationShown = state.stationName();
             String currentSrc = state.current() != null && !state.current().isBlank()
-                    ? state.current() : state.stationName();
+                    ? state.current() : stationShown;
             String current = RadioUi.trim(font, currentSrc == null ? "" : currentSrc,
                     Math.max(20, x + panelW - rightReserve - titleX));
             g.drawString(font, current, titleX, y + 6, 0xFFE8EEF4);
@@ -98,7 +100,7 @@ public final class RadioHud {
                     : "";
             StringBuilder sub = new StringBuilder();
             if (state.current() != null && !state.current().isBlank()
-                    && state.stationName() != null && !state.stationName().isBlank()) sub.append(state.stationName());
+                    && stationShown != null && !stationShown.isBlank()) sub.append(stationShown);
             if (state.queue() != null && !state.queue().isEmpty()) {
                 if (sub.length() > 0) sub.append("  ");
                 sub.append("+").append(state.queue().size());

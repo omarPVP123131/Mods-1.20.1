@@ -62,6 +62,13 @@ public final class RadioClientKeybinds {
         }
     }
 
+    private static long sleepDeadlineMs;
+
+    /** Temporizador de apagado (cliente): minutos <= 0 lo cancela. Al vencer desintoniza. */
+    public static void setSleepTimer(int minutes) {
+        sleepDeadlineMs = minutes <= 0 ? 0 : System.currentTimeMillis() + minutes * 60_000L;
+    }
+
     private RadioClientKeybinds() {}
 
     @SubscribeEvent
@@ -83,7 +90,21 @@ public final class RadioClientKeybinds {
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || mc.screen != null) return;
+            if (mc.player == null) return;
+            if (sleepDeadlineMs > 0 && System.currentTimeMillis() >= sleepDeadlineMs) {
+                sleepDeadlineMs = 0;
+                StationStatePayload hud = ClientScreenOpener.lastHudState();
+                boolean wasTuned = hud != null
+                        && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 6_000;
+                if (wasTuned) {
+                    PacketDistributor.sendToServer(new RadioActionPayload(
+                            RadioActionPayload.Action.UPDATE_PORTABLE, BlockPos.ZERO,
+                            hud.frequency(), false, -1, ""));
+                    mc.player.displayClientMessage(
+                            RadioText.tr("message.radiotowers.sleep_done"), false);
+                }
+            }
+            if (mc.screen != null) return;
             while (OPEN_RADAR.consumeClick()) {
                 boolean hasRadio = carries(mc.player, ModItems.PORTABLE_RADIO.get())
                         || carries(mc.player, ModItems.DIMENSIONAL_SYNTHESIZER.get());

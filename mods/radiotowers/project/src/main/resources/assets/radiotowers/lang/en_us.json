@@ -460,5 +460,14 @@
   "command.radiotowers.help.recent": "/radio recent — Your most recently tuned stations",
   "command.radiotowers.help.shufflequeue": "/radio shufflequeue <frequency> — Shuffle the queue order",
   "screen.radiotowers.transmitter.queue.next": "Up next: %s",
-  "screen.radiotowers.directory.listeners": "%s listeners"
+  "screen.radiotowers.directory.listeners": "%s listeners",
+  "message.radiotowers.alias_set": "Alias saved for %s: %s",
+  "message.radiotowers.alias_cleared": "Alias cleared for %s.",
+  "message.radiotowers.sleep_set": "The radio will turn off in %s minutes.",
+  "message.radiotowers.sleep_off": "Sleep timer disabled.",
+  "message.radiotowers.sleep_done": "Timer done: the radio has been turned off.",
+  "command.radiotowers.help.radioalias": "/radioalias <frequency> <name|clear> — Local alias for a station (only you see it)",
+  "command.radiotowers.help.radiosleep": "/radiosleep <minutes> — Auto-off the radio after N minutes (0 cancels)",
+  "command.radiotowers.off_station": "You stopped listening to %s (%s)",
+  "screen.radiotowers.receiver.listeners": "%s listeners"
 }
