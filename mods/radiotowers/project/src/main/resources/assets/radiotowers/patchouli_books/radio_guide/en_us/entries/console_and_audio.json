@@ -21,7 +21,7 @@
     {
       "type": "patchouli:text",
       "title": "Commands & cassettes",
-      "text": "The Transmitter console controls playback (Songs, Link and Queue tabs) and listening is handled from blocks and screens. Operator commands (/radio play, stream, queue, skip, clearqueue, stop) still work but are no longer listed in /radio help. Hold a cassette and run /radio record <file/URL> [title], then right-click a transmitter to queue it."
+      "text": "The Transmitter console controls playback (Songs, Link and Queue tabs) and listening is handled from blocks and screens. The listening card (bottom right) appears if you carry the portable radio or synthesizer, listen through a nearby speaker on your frequency, or are hearing a station; H shows/hides it and M mutes instantly. Operator commands (/radio play, stream, queue, skip, clearqueue, stop) still work but are no longer listed in /radio help. Hold a cassette and run /radio record <file/URL> [title], then right-click a transmitter to queue it."
     },
     {
       "type": "patchouli:text",

@@ -73,9 +73,10 @@ public class RadioTransmitterBlockEntity extends BlockEntity {
                 break;
             }
         }
+        boolean changed = height != this.antennaHeight || tip != this.hasTip;
         this.antennaHeight = height;
         this.hasTip = tip;
-        setChanged();
+        if (changed) setChanged();
     }
 
     public double getRange() {
@@ -178,8 +179,14 @@ public class RadioTransmitterBlockEntity extends BlockEntity {
         }
     }
 
+    private String lastSyncSignature = "";
+
     private void syncNetwork() {
         if (this.level != null && !this.level.isClientSide) {
+            String signature = powered + "|" + frequency + "|" + antennaHeight + "|" + hasTip
+                    + "|" + stationName + "|" + ownerId;
+            if (signature.equals(lastSyncSignature)) return;
+            lastSyncSignature = signature;
             if (this.powered) {
                 RadioNetworkManager.registerOrUpdateTransmitter(
                         this.level.dimension(), this.worldPosition, this.frequency,

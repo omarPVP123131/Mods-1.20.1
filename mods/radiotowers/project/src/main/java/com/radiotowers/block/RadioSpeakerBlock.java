@@ -70,6 +70,8 @@ public class RadioSpeakerBlock extends BaseEntityBlock {
                 player.displayClientMessage(RadioText.speaker(playing.isEmpty()
                         ? RadioText.tr("message.radiotowers.meter.nothing")
                         : RadioText.tr("message.radiotowers.meter.now_playing", playing)), false);
+                player.displayClientMessage(RadioText.speaker(RadioText.tr(
+                        "message.radiotowers.meter.queue", AudioStreamManager.getQueueSize(freqValue))), false);
                 long listeners = level.getServer().getPlayerList().getPlayers().stream()
                         .filter(p -> RadioNetworkManager.getPlayerFrequency(p.getUUID())
                                 .map(fv -> Math.abs(fv - freqValue) < 0.05).orElse(false))

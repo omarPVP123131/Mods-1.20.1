@@ -63,6 +63,8 @@ public final class ModNetworking {
 
     public static void onPlayerDisconnect(UUID playerId) {
         OPEN_SCREENS.remove(playerId);
+        hudSignatures.remove(playerId);
+        hudSentMs.remove(playerId);
     }
 
     public static void clearOpenScreens() {
@@ -86,12 +88,39 @@ public final class ModNetworking {
         tickHudStates(server);
     }
 
+    private static final Map<UUID, String> hudSignatures = new java.util.HashMap<>();
+    private static final Map<UUID, Long> hudSentMs = new java.util.HashMap<>();
+
+    /** Firma barata del estado visible del HUD; si no cambio y paso <5s se salta el envio
+     *  (ahorra Reception.find + construir/serializar el payload en reposo/pausa).
+     *  Latido a los 5s: el cliente descarta estados de mas de 6s. */
+    private static boolean hudUnchanged(ServerPlayer player, double freq) {
+        long now = System.currentTimeMillis();
+        var pos = player.blockPosition();
+        String signature = freq + "|" + AudioStreamManager.getActiveLabel(freq)
+                + "|" + AudioStreamManager.isPaused(freq)
+                + "|" + AudioStreamManager.getQueueSize(freq)
+                + "|" + AudioStreamManager.getPositionSeconds(freq)
+                + "|" + AudioStreamManager.getDurationSeconds(freq)
+                + "|" + RadioNetworkManager.getPlayerVolume(player.getUUID())
+                + "|" + player.level().dimension().location()
+                + "|" + (pos.getX() >> 4) + "," + (pos.getY() >> 4) + "," + (pos.getZ() >> 4);
+        UUID id = player.getUUID();
+        Long lastSent = hudSentMs.get(id);
+        if (signature.equals(hudSignatures.get(id)) && lastSent != null && now - lastSent < 5000) {
+            return true;
+        }
+        hudSignatures.put(id, signature);
+        hudSentMs.put(id, now);
+        return false;
+    }
+
     /** Empuja el estado de "ahora suena" a los jugadores sintonizados sin pantalla abierta (alimenta el HUD). */
     private static void tickHudStates(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (OPEN_SCREENS.containsKey(player.getUUID())) continue;
             Optional<Double> tuned = RadioNetworkManager.getPlayerFrequency(player.getUUID());
-            if (tuned.isPresent()) sendHudState(player, tuned.get());
+            if (tuned.isPresent() && !hudUnchanged(player, tuned.get())) sendHudState(player, tuned.get());
         }
     }
 
@@ -284,9 +313,9 @@ public final class ModNetworking {
                 sigOpt.isPresent() ? (int) Math.max(0, AudioStreamManager.getPositionSeconds(freq)) : 0,
                 sigOpt.isPresent() ? (int) AudioStreamManager.getDurationSeconds(freq) : -1,
                 AudioStreamManager.isShuffle(freq),
-                sigOpt.isPresent() ? AudioStreamManager.getPendingRequestLabels(freq) : List.of(),
+                List.of(),
                 RadioNetworkManager.getPlayerVolume(player.getUUID()),
-                sigOpt.isPresent() ? recentLabels(player, freq) : List.of(),
+                List.of(),
                 countListeners(player, freq)
         ));
     }
