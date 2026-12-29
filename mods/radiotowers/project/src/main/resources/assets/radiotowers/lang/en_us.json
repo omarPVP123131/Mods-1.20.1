@@ -272,7 +272,7 @@
     "screen.radiotowers.manual.page.7.title": "Cassette tapes",
     "screen.radiotowers.manual.page.7.body": "Craft a Recordable Cassette Tape with iron nuggets, a copper ingot and redstone. Hold it in your main hand and run /radio record <file or URL> [title], then right-click a transmitter with the cassette to queue its track on that station.",
     "screen.radiotowers.manual.page.8.title": "Radar and Dimensional Synthesizer",
-    "screen.radiotowers.manual.page.8.body": "Press R while holding a Portable Radio, or click Radar in a receiver, to open the station directory. The Dimensional Synthesizer is an endgame device: keep it in your inventory or a Curios belt slot to receive any active station from any dimension, boost the radar and control remotes across dimensions.",
+    "screen.radiotowers.manual.page.8.body": "Press R while holding a Portable Radio, or click Radar in a receiver, to open the station directory. The Dimensional Synthesizer is an endgame device: keep it in your inventory or a Curios belt slot to receive any active station from any dimension, boost the radar and control remotes across dimensions. With O you open your portable radio (or synthesizer) instantly, whatever your hand's holding.",
     "screen.radiotowers.manual.page.9.title": "Tower Remote Control",
     "screen.radiotowers.manual.page.9.body": "Right-click a transmitter with a Tower Remote Control to link it. Afterwards, right-click the remote or press K to open that tower's console from a distance, or Shift + right-click to pause/resume playback or toggle power. The link is stored in the remote itself.",
     "screen.radiotowers.manual.page.10.title": "Commands",
@@ -486,5 +486,7 @@
     "screen.radiotowers.directory.sort.listeners": "Listeners",
     "screen.radiotowers.directory.sort.frequency": "Frequency",
     "screen.radiotowers.directory.sort.tooltip": "Click to change list sorting",
-    "screen.radiotowers.directory.tuned": "Listening"
+    "screen.radiotowers.directory.tuned": "Listening",
+    "screen.radiotowers.receiver.freq_copied": "Frequency copied: %s",
+    "screen.radiotowers.transmitter.freq_copied": "Frequency copied: %s"
 }

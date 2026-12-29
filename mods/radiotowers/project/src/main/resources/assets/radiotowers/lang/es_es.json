@@ -272,7 +272,7 @@
     "screen.radiotowers.manual.page.7.title": "Casetes",
     "screen.radiotowers.manual.page.7.body": "Fabrica un Casete Grabable con pepitas de hierro, un lingote de cobre y redstone. Sujétalo en la mano principal y ejecuta /radio record <archivo o URL> [título]; después haz clic derecho con el casete sobre un transmisor para encolar su pista en esa emisora.",
     "screen.radiotowers.manual.page.8.title": "Radar y Sintetizador Multidimensional",
-    "screen.radiotowers.manual.page.8.body": "Pulsa R con una Radio Portátil en la mano, o haz clic en Radar dentro de un receptor, para abrir el directorio de emisoras. El Sintetizador Multidimensional es un objeto de fin de partida: llévalo en el inventario o en una ranura de cinturón Curios para recibir cualquier emisora activa desde cualquier dimensión, potenciar el radar y usar mandos entre dimensiones.",
+    "screen.radiotowers.manual.page.8.body": "Pulsa R con una Radio Portátil en la mano, o haz clic en Radar dentro de un receptor, para abrir el directorio de emisoras. El Sintetizador Multidimensional es un objeto de fin de partida: llévalo en el inventario o en una ranura de cinturón Curios para recibir cualquier emisora activa desde cualquier dimensión, potenciar el radar y usar mandos entre dimensiones. Con O abres tu radio portátil (o el sintetizador) al instante, lleves lo que lleves en la mano.",
     "screen.radiotowers.manual.page.9.title": "Mando Remoto de Antena",
     "screen.radiotowers.manual.page.9.body": "Haz clic derecho con el Mando Remoto sobre un transmisor para enlazarlo. Después, haz clic derecho con el mando o pulsa K para abrir la consola de esa torre a distancia, o Mayús + clic derecho para pausar o reanudar la reproducción o encender y apagar la torre. El enlace se guarda en el propio mando.",
     "screen.radiotowers.manual.page.10.title": "Comandos",
@@ -486,5 +486,7 @@
     "screen.radiotowers.directory.sort.listeners": "Oyentes",
     "screen.radiotowers.directory.sort.frequency": "Frecuencia",
     "screen.radiotowers.directory.sort.tooltip": "Clic para cambiar el orden de la lista",
-    "screen.radiotowers.directory.tuned": "Escuchando"
+    "screen.radiotowers.directory.tuned": "Escuchando",
+    "screen.radiotowers.receiver.freq_copied": "Frecuencia copiada: %s",
+    "screen.radiotowers.transmitter.freq_copied": "Frecuencia copiada: %s"
 }

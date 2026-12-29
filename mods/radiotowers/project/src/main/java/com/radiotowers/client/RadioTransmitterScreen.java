@@ -45,6 +45,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private String stationName;
     private String sentName;
     private String nowPlaying;
+    private long lastDialClickMs;
     private boolean paused;
     private int loopMode;
     private boolean hasHistory;
@@ -853,6 +854,18 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     /** Clic en la tarjeta de reproduccion actual: copia la pista al portapapeles (paridad con el receptor). */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && mouseX >= left + 32 && mouseX <= left + 198
+                && mouseY >= top + 28 && mouseY <= top + 76) {
+            long nowMs = System.currentTimeMillis();
+            if (nowMs - lastDialClickMs < 300) {
+                lastDialClickMs = 0;
+                String freqText = String.format(java.util.Locale.ROOT, "%.1f MHz", frequency);
+                getMinecraft().keyboardHandler.setClipboard(freqText);
+                showFeedback(RadioText.tr(KEY + "freq_copied", freqText), false);
+                return true;
+            }
+            lastDialClickMs = nowMs;
+        }
         if (button == 0 && nowPlaying != null && !nowPlaying.isBlank()
                 && mouseX >= left + 40 && mouseX <= left + 362
                 && mouseY >= top + 85 && mouseY <= top + 101) {

@@ -38,6 +38,7 @@ public class RadioReceiverScreen extends RadioScreenBase {
     private EditBox aliasInput;
     private RadioButton sleepButton;
     private int sleepMinutes;
+    private long lastDialClickMs;
 
     public RadioReceiverScreen(OpenRadioScreenPayload data) {
         super(titleFor(data.mode()), 292, 228);
@@ -186,6 +187,18 @@ public class RadioReceiverScreen extends RadioScreenBase {
     /** Clic en la zona de la pista actual: copia el titulo al portapapeles. */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && mouseX >= left + 34 && mouseX <= left + 258
+                && mouseY >= top + 28 && mouseY <= top + 76) {
+            long nowMs = System.currentTimeMillis();
+            if (nowMs - lastDialClickMs < 300) {
+                lastDialClickMs = 0;
+                String freqText = String.format(java.util.Locale.ROOT, "%.1f MHz", frequency);
+                Minecraft.getInstance().keyboardHandler.setClipboard(freqText);
+                showFeedback(RadioText.tr(KEY + "freq_copied", freqText), false);
+                return true;
+            }
+            lastDialClickMs = nowMs;
+        }
         if (button == 0 && powered && streamLabel != null && !streamLabel.isBlank()
                 && mouseX >= left + 40 && mouseX <= left + 276
                 && mouseY >= top + 121 && mouseY <= top + 137) {
