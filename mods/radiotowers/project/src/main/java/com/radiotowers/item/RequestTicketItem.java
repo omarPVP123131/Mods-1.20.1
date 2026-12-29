@@ -80,7 +80,7 @@ public class RequestTicketItem extends Item {
                 sigOpt.map(Reception.Signal::distance).orElse(0),
                 sigOpt.map(s -> s.node().isRepeater()).orElse(false),
                 sigOpt.map(s -> s.node().stationName()).orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal")),
-                "",
+                AudioStreamManager.getActiveLabel(freq),
                 List.of()
         ));
     }

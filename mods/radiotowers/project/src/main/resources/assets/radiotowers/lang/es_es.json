@@ -276,7 +276,7 @@
     "screen.radiotowers.manual.page.9.title": "Mando Remoto de Antena",
     "screen.radiotowers.manual.page.9.body": "Haz clic derecho con el Mando Remoto sobre un transmisor para enlazarlo. Después, haz clic derecho con el mando o pulsa K para abrir la consola de esa torre a distancia, o Mayús + clic derecho para pausar o reanudar la reproducción o encender y apagar la torre. El enlace se guarda en el propio mando.",
     "screen.radiotowers.manual.page.10.title": "Comandos",
-    "screen.radiotowers.manual.page.10.body": "/radio tune <MHz>, /radio vol <0-100>, /radio off, /radio status, /radio nowplaying <MHz>, /radio list, /radio play <MHz> <archivo>, /radio stream <MHz> <url>, /radio emergency <mensaje> (91,1 MHz) y controles de reproducción para operadores como queue, skip, pause, resume, rewind, forward, clearqueue, record y stop.",
+    "screen.radiotowers.manual.page.10.body": "/radio tune <MHz>, /radio vol <0-100>, /radio off, /radio status, /radio nowplaying <MHz>, /radio list, /radio play <MHz> <archivo>, /radio stream <MHz> <url>, /radio emergency <mensaje> (91,1 MHz) y controles de reproducción para operadores como queue, skip, pause, resume, rewind, forward, clearqueue, record y stop. Teclas: R radar, B ticket, K mando, M silencio, H tarjetita, J esquina de la tarjetita y O abrir tu radio.",
     "screen.radiotowers.manual.page.11.title": "Integraciones y configuración",
     "screen.radiotowers.manual.page.11.body": "Simple Voice Chat es necesario para oír las emisiones. Patchouli o GuideME pueden abrir la guía dentro del juego, Curios añade ranuras de cinturón para los dispositivos portátiles y EMI muestra páginas de información extra. Todas las opciones (energía, alcance, frecuencia de emergencia, YouTube y descarga automática de herramientas) están en config/radiotowers-common.toml.",
     "emi.radiotowers.tower.title": "Multibloque de torre de radio",
@@ -479,5 +479,6 @@
     "key.radiotowers.move_hud": "Mover tarjetita de escucha",
     "key.radiotowers.open_portable": "Abrir radio portátil",
     "message.radiotowers.hud_position": "Tarjetita: esquina %s de 4",
-    "screen.radiotowers.receiver.copied": "Pista copiada al portapapeles"
+    "screen.radiotowers.receiver.copied": "Pista copiada al portapapeles",
+    "screen.radiotowers.transmitter.copied": "Pista copiada al portapapeles"
 }

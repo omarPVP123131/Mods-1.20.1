@@ -276,7 +276,7 @@
     "screen.radiotowers.manual.page.9.title": "Tower Remote Control",
     "screen.radiotowers.manual.page.9.body": "Right-click a transmitter with a Tower Remote Control to link it. Afterwards, right-click the remote or press K to open that tower's console from a distance, or Shift + right-click to pause/resume playback or toggle power. The link is stored in the remote itself.",
     "screen.radiotowers.manual.page.10.title": "Commands",
-    "screen.radiotowers.manual.page.10.body": "/radio tune <MHz>, /radio vol <0-100>, /radio off, /radio status, /radio nowplaying <MHz>, /radio list, /radio play <MHz> <file>, /radio stream <MHz> <url>, /radio emergency <message> (91.1 MHz) and operator playback controls such as queue, skip, pause, resume, rewind, forward, clearqueue, record and stop.",
+    "screen.radiotowers.manual.page.10.body": "/radio tune <MHz>, /radio vol <0-100>, /radio off, /radio status, /radio nowplaying <MHz>, /radio list, /radio play <MHz> <file>, /radio stream <MHz> <url>, /radio emergency <message> (91.1 MHz) and operator playback controls such as queue, skip, pause, resume, rewind, forward, clearqueue, record and stop. Keys: R radar, B ticket, K remote, M mute, H card, J card corner and O open your radio.",
     "screen.radiotowers.manual.page.11.title": "Integrations and configuration",
     "screen.radiotowers.manual.page.11.body": "Simple Voice Chat is required to hear broadcasts. Patchouli or GuideME can open the in-game guide book, Curios adds belt slots for the portable devices and EMI displays extra information pages. Every option (energy, range, emergency frequency, YouTube and automatic tool downloads) lives in config/radiotowers-common.toml.",
     "emi.radiotowers.tower.title": "Radio tower multiblock",
@@ -479,5 +479,6 @@
     "key.radiotowers.move_hud": "Move listening card",
     "key.radiotowers.open_portable": "Open portable radio",
     "message.radiotowers.hud_position": "Listening card: corner %s of 4",
-    "screen.radiotowers.receiver.copied": "Track copied to clipboard"
+    "screen.radiotowers.receiver.copied": "Track copied to clipboard",
+    "screen.radiotowers.transmitter.copied": "Track copied to clipboard"
 }

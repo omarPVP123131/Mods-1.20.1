@@ -851,6 +851,20 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     }
 
     @Override
+    /** Clic en la tarjeta de reproduccion actual: copia la pista al portapapeles (paridad con el receptor). */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && nowPlaying != null && !nowPlaying.isBlank()
+                && mouseX >= left + 40 && mouseX <= left + 362
+                && mouseY >= top + 85 && mouseY <= top + 101) {
+            RadioUi.TrackTag tag = RadioUi.parseTrackLabel(nowPlaying);
+            getMinecraft().keyboardHandler.setClipboard(tag.title());
+            showFeedback(RadioText.tr(KEY + "copied"), false);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
     protected void content(GuiGraphics g, int mouseX, int mouseY) {
         // Cabecera
         int statusX = left + 292;

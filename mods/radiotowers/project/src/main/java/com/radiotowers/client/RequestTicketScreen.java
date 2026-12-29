@@ -16,16 +16,20 @@ import java.util.Locale;
 /** Pantalla mínima del ticket de petición: un campo de texto y enviar/cancelar. */
 public class RequestTicketScreen extends Screen {
     private static final int PANEL_W = 252;
-    private static final int PANEL_H = 124;
+    private static final int PANEL_H = 136;
 
     private final double frequency;
     private final boolean tuned;
+    private final String stationName;
+    private final String streamLabel;
     private EditBox input;
 
     public RequestTicketScreen(OpenRadioScreenPayload payload) {
         super(Component.translatable("screen.radiotowers.ticket.title"));
         this.frequency = payload.frequency();
         this.tuned = payload.powered();
+        this.stationName = payload.stationName();
+        this.streamLabel = payload.streamLabel();
     }
 
     @Override
@@ -84,14 +88,26 @@ public class RequestTicketScreen extends Screen {
         g.drawCenteredString(font, title, width / 2, y + 12, 0xFFFFB454);
         String freqLine = String.format(Locale.ROOT, "%.1f MHz", frequency);
         g.drawCenteredString(font, freqLine, width / 2, y + 26, 0xFF8FA3B8);
+        String alias = ClientStationAliases.get(frequency);
+        String station = alias != null && !alias.isBlank() ? alias : stationName;
+        String info = station != null ? station : "";
+        if (streamLabel != null && !streamLabel.isBlank()) {
+            String nowTitle = RadioUi.parseTrackLabel(streamLabel).title();
+            info = info.isBlank() ? nowTitle : info + " \u00b7 " + nowTitle;
+        }
+        int hintY = y + 38;
+        if (!info.isBlank()) {
+            g.drawCenteredString(font, RadioUi.trim(font, info, PANEL_W - 20), width / 2, hintY, 0xFFC7D2DE);
+            hintY += 11;
+        }
         if (tuned) {
             g.drawCenteredString(font,
                     RadioUi.trim(font, Component.translatable("screen.radiotowers.ticket.hint").getString(), PANEL_W - 20),
-                    width / 2, y + 38, 0xFFC7D2DE);
+                    width / 2, hintY, 0xFFC7D2DE);
         } else {
             g.drawCenteredString(font,
                     RadioUi.trim(font, Component.translatable("screen.radiotowers.ticket.not_tuned").getString(), PANEL_W - 20),
-                    width / 2, y + 38, 0xFFFF7777);
+                    width / 2, hintY, 0xFFFF7777);
         }
         super.render(g, mouseX, mouseY, partialTick);
     }
