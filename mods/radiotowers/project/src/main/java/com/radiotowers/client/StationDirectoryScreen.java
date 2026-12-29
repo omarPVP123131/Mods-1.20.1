@@ -76,7 +76,7 @@ public class StationDirectoryScreen extends RadioScreenBase {
     private boolean isTuned(StationDirectoryPayload.Entry e) {
         StationStatePayload hud = ClientScreenOpener.lastHudState();
         return hud != null
-                && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 6_000
+                && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 10_000
                 && Math.abs(hud.frequency() - e.frequency()) < 0.05;
     }
 
@@ -140,12 +140,12 @@ public class StationDirectoryScreen extends RadioScreenBase {
         if (filtered.isEmpty()) {
             RadioUi.textCentered(g, font,
                     RadioText.str(stations.isEmpty() ? KEY + "empty.no_stations" : KEY + "empty.no_match"),
-                    left + panelW / 2, top + 106, RadioUi.TEXT);
+                    left + panelW / 2, top + 116, RadioUi.TEXT);
             RadioUi.textCentered(g, font,
                     stations.isEmpty()
                             ? RadioText.str(dimensionalActive ? KEY + "empty.no_towers_world" : KEY + "empty.get_closer")
                             : RadioText.str(KEY + "empty.try_search"),
-                    left + panelW / 2, top + 122, RadioUi.MUTED);
+                    left + panelW / 2, top + 132, RadioUi.MUTED);
         } else {
             RadioUi.text(g, font, RadioUi.trim(font, RadioText.str(KEY + "hint"), panelW - 92),
                     left + 10, top + 215, RadioUi.MUTED);

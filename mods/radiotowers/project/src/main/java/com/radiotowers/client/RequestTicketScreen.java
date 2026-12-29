@@ -14,8 +14,8 @@ import java.util.Locale;
 
 /** Pantalla mínima del ticket de petición: un campo de texto y enviar/cancelar. */
 public class RequestTicketScreen extends Screen {
-    private static final int PANEL_W = 252;
-    private static final int PANEL_H = 136;
+    private static final int PANEL_W = 300;
+    private static final int PANEL_H = 132;
 
     private final double frequency;
     private final boolean tuned;
@@ -35,14 +35,14 @@ public class RequestTicketScreen extends Screen {
     protected void init() {
         int cx = width / 2;
         int cy = height / 2;
-        input = new EditBox(font, cx - 106, cy - 8, 212, 20, Component.translatable("screen.radiotowers.ticket.field"));
+        input = new EditBox(font, cx - 134, cy + 8, 268, 20, Component.translatable("screen.radiotowers.ticket.field"));
         input.setMaxLength(256);
         addRenderableWidget(input);
         input.setFocused(true);
 
-        addRenderableWidget(new RadioButton(cx - 106, cy + 24, 102, 20,
+        addRenderableWidget(new RadioButton(cx - 134, cy + 34, 130, 20,
                 Component.translatable("screen.radiotowers.ticket.send"), RadioButton.Style.CYAN, b -> submit()));
-        addRenderableWidget(new RadioButton(cx + 4, cy + 24, 102, 20,
+        addRenderableWidget(new RadioButton(cx + 4, cy + 34, 130, 20,
                 Component.translatable("screen.radiotowers.ticket.cancel"), RadioButton.Style.NORMAL, b -> onClose()));
     }
 
@@ -94,19 +94,44 @@ public class RequestTicketScreen extends Screen {
         }
         int hintY = y + 38;
         if (!info.isBlank()) {
-            g.drawCenteredString(font, RadioUi.trim(font, info, PANEL_W - 20), width / 2, hintY, 0xFFC7D2DE);
+            g.drawCenteredString(font, RadioUi.trim(font, info, PANEL_W - 32), width / 2, hintY, 0xFFC7D2DE);
             hintY += 11;
         }
         if (tuned) {
-            g.drawCenteredString(font,
-                    RadioUi.trim(font, Component.translatable("screen.radiotowers.ticket.hint").getString(), PANEL_W - 20),
-                    width / 2, hintY, 0xFFC7D2DE);
+            drawWrappedCentered(g, Component.translatable("screen.radiotowers.ticket.hint").getString(),
+                    width / 2, hintY, PANEL_W - 32, 0xFFC7D2DE);
         } else {
-            g.drawCenteredString(font,
-                    RadioUi.trim(font, Component.translatable("screen.radiotowers.ticket.not_tuned").getString(), PANEL_W - 20),
-                    width / 2, hintY, 0xFFFF7777);
+            drawWrappedCentered(g, Component.translatable("screen.radiotowers.ticket.not_tuned").getString(),
+                    width / 2, hintY, PANEL_W - 32, 0xFFFF7777);
         }
         super.render(g, mouseX, mouseY, partialTick);
+    }
+
+    /** Hasta dos lineas centradas partiendo por palabras; si hay mas texto, la segunda lleva ellipsis. */
+    private void drawWrappedCentered(GuiGraphics g, String text, int centerX, int y, int maxW, int color) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        for (String word : text.split(" ")) {
+            String cand = cur.length() == 0 ? word : cur + " " + word;
+            if (font.width(cand) > maxW && cur.length() > 0) {
+                lines.add(RadioUi.trim(font, cur.toString(), maxW));
+                cur = new StringBuilder(word);
+            } else {
+                cur = new StringBuilder(cand);
+            }
+        }
+        if (cur.length() > 0) lines.add(RadioUi.trim(font, cur.toString(), maxW));
+        if (lines.isEmpty()) return;
+        g.drawCenteredString(font, lines.get(0), centerX, y, color);
+        if (lines.size() > 1) {
+            String second = lines.get(1);
+            if (lines.size() > 2) {
+                StringBuilder rest = new StringBuilder(second);
+                for (int i = 2; i < lines.size(); i++) rest.append(" ").append(lines.get(i));
+                second = RadioUi.trim(font, rest.toString(), maxW);
+            }
+            g.drawCenteredString(font, second, centerX, y + 11, color);
+        }
     }
 
     @Override

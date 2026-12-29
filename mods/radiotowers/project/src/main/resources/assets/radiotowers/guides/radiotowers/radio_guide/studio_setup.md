@@ -13,7 +13,7 @@ Simple Voice Chat debe estar instalado y activo en el servidor y en todos los cl
 
 Un **Altavoz 3D** debe estar encendido, sintonizado a la misma frecuencia que una torre/repetidor activo y ubicado dentro de la cobertura de esa red. El radio de escucha local predeterminado es 28 bloques. Sin altavoz, solo oyen jugadores con radio portátil/receptor encendido y sintonizado dentro de señal.
 
-<GameScene zoom="5" interactive="true" background="#121920">
+<GameScene zoom="5" interactive={true} background="#121920">
   <Block id="minecraft:smooth_stone" x="0" y="0" z="0" />
   <Block id="minecraft:smooth_stone" x="1" y="0" z="0" />
   <Block id="minecraft:smooth_stone" x="2" y="0" z="0" />

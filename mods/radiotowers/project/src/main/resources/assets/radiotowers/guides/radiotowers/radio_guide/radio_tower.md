@@ -17,7 +17,7 @@ Coloca el **Transmisor** como base, segmentos directamente encima y la **Punta**
 - Altura máxima: **128 segmentos** por defecto; se ajusta en `config/radiotowers-common.toml`.
 - Los bloques deben estar apilados sin huecos. El transmisor tiene que estar encendido y contar con energía si esta opción está activa.
 
-<GameScene zoom="4" interactive="true" background="#121920">
+<GameScene zoom="4" interactive={true} background="#121920">
   <Block id="minecraft:stone_bricks" x="0" y="0" z="0" />
   <Block id="minecraft:stone_bricks" x="1" y="0" z="0" />
   <Block id="minecraft:stone_bricks" x="2" y="0" z="0" />

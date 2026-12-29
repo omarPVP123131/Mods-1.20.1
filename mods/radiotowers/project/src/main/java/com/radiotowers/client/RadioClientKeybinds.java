@@ -124,7 +124,7 @@ public final class RadioClientKeybinds {
         if (mc.player == null) return;
         StationStatePayload hud = ClientScreenOpener.lastHudState();
         boolean fresh = hud != null
-                && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 6_000;
+                && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 10_000;
         double freq = fresh ? hud.frequency() : 98.5;
         if (muted) {
             muted = false;
@@ -152,7 +152,7 @@ public final class RadioClientKeybinds {
                 sleepDeadlineMs = 0;
                 StationStatePayload hud = ClientScreenOpener.lastHudState();
                 boolean wasTuned = hud != null
-                        && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 6_000;
+                        && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 10_000;
                 if (wasTuned) {
                     PacketDistributor.sendToServer(new RadioActionPayload(
                             RadioActionPayload.Action.UPDATE_PORTABLE, BlockPos.ZERO,

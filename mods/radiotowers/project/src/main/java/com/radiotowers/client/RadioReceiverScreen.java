@@ -299,7 +299,8 @@ public class RadioReceiverScreen extends RadioScreenBase {
             int titleX = left + 44 + bw;
             int maxTitleW = left + 276 - titleX;
             if (paused) {
-                RadioUi.badge(g, font, left + 236, top + 123, RadioText.str(KEY + "pause_badge"), 0xFF473318, RadioUi.ACCENT);
+                int pauseBadgeW = font.width(RadioText.str(KEY + "pause_badge")) + 8;
+                RadioUi.badge(g, font, left + 278 - pauseBadgeW, top + 123, RadioText.str(KEY + "pause_badge"), 0xFF473318, RadioUi.ACCENT);
                 maxTitleW = Math.min(maxTitleW, left + 232 - titleX);
             }
             RadioUi.text(g, font, RadioUi.trim(font, tag.title(), maxTitleW), titleX, top + 125, RadioUi.TEXT);

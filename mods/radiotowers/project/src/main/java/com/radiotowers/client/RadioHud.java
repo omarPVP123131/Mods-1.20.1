@@ -95,7 +95,7 @@ public final class RadioHud {
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
             int panelW = 214;
-            int panelH = 34;
+            int panelH = 40;
             int[] origin = cardOrigin(sw, sh);
             int x = origin[0];
             int y = origin[1];
@@ -205,7 +205,7 @@ public final class RadioHud {
                     ? mc.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getWidth() : 0;
             double my = window.getHeight() > 0
                     ? mc.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getHeight() : 0;
-            if (mx < origin[0] || mx > origin[0] + 214 || my < origin[1] || my > origin[1] + 34) return;
+            if (mx < origin[0] || mx > origin[0] + 214 || my < origin[1] || my > origin[1] + 40) return;
             if (event.getButton() == 1) {
                 RadioClientKeybinds.toggleMute();
             } else if (event.getButton() == 0) {
@@ -246,7 +246,7 @@ public final class RadioHud {
             int y = origin[1];
             double mx = event.getMouseX();
             double my = event.getMouseY();
-            if (mx < x || mx > x + 214 || my < y || my > y + 34) return;
+            if (mx < x || mx > x + 214 || my < y || my > y + 40) return;
             int delta = (int) Math.signum(event.getScrollDeltaY());
             if (delta == 0) return;
             int volume = Math.max(0, Math.min(100, state.volume() + delta * 5));

@@ -183,26 +183,26 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         stationInput.setResponder(value -> stationName = value);
 
         // Tarjeta "Sonando ahora" + controles de transporte
-        loopButton = addRenderableWidget(new RadioButton(left + 232, top + 106, 60, 13, "", RadioButton.Style.GHOST,
+        loopButton = addRenderableWidget(new RadioButton(left + 234, top + 106, 62, 13, "", RadioButton.Style.GHOST,
                 b -> send(RadioActionPayload.Action.CYCLE_LOOP, ""))
                 .tip(RadioText.tr(KEY + "loop.tooltip")));
 
-        shuffleButton = addRenderableWidget(new RadioButton(left + 296, top + 106, 60, 13, "", RadioButton.Style.GHOST,
+        shuffleButton = addRenderableWidget(new RadioButton(left + 300, top + 106, 62, 13, "", RadioButton.Style.GHOST,
                 b -> send(RadioActionPayload.Action.TOGGLE_SHUFFLE, ""))
                 .tip(RadioText.tr(KEY + "shuffle.tooltip")));
 
         int ctrlY = top + 128;
-        prevButton = addRenderableWidget(new RadioButton(left + 16, ctrlY, 32, 16, "|<", RadioButton.Style.NORMAL,
+        prevButton = addRenderableWidget(new RadioButton(left + 10, ctrlY, 36, 16, "|<", RadioButton.Style.NORMAL,
                 b -> send(RadioActionPayload.Action.PREVIOUS_MEDIA, "")).tip(RadioText.tr(KEY + "prev.tooltip")));
-        rewindButton = addRenderableWidget(new RadioButton(left + 51, ctrlY, 44, 16, "-10 s", RadioButton.Style.NORMAL,
+        rewindButton = addRenderableWidget(new RadioButton(left + 50, ctrlY, 48, 16, "-10 s", RadioButton.Style.NORMAL,
                 b -> send(RadioActionPayload.Action.REWIND_MEDIA, "")).tip(RadioText.tr(KEY + "rewind.tooltip")));
-        pauseResumeButton = addRenderableWidget(new RadioButton(left + 98, ctrlY, 70, 16, "", RadioButton.Style.NORMAL,
+        pauseResumeButton = addRenderableWidget(new RadioButton(left + 102, ctrlY, 72, 16, "", RadioButton.Style.NORMAL,
                 b -> send(paused ? RadioActionPayload.Action.RESUME_MEDIA : RadioActionPayload.Action.PAUSE_MEDIA, "")));
-        forwardButton = addRenderableWidget(new RadioButton(left + 171, ctrlY, 44, 16, "+10 s", RadioButton.Style.NORMAL,
+        forwardButton = addRenderableWidget(new RadioButton(left + 178, ctrlY, 48, 16, "+10 s", RadioButton.Style.NORMAL,
                 b -> send(RadioActionPayload.Action.FORWARD_MEDIA, "")).tip(RadioText.tr(KEY + "forward.tooltip")));
-        skipButton = addRenderableWidget(new RadioButton(left + 218, ctrlY, 54, 16, RadioText.str(KEY + "skip"), RadioButton.Style.NORMAL,
+        skipButton = addRenderableWidget(new RadioButton(left + 230, ctrlY, 56, 16, RadioText.str(KEY + "skip"), RadioButton.Style.NORMAL,
                 b -> send(RadioActionPayload.Action.SKIP_MEDIA, "")).tip(RadioText.tr(KEY + "skip.tooltip")));
-        stopButton = addRenderableWidget(new RadioButton(left + 275, ctrlY, 82, 16, RadioText.tr(KEY + "stop"), RadioButton.Style.DANGER,
+        stopButton = addRenderableWidget(new RadioButton(left + 290, ctrlY, 72, 16, RadioText.tr(KEY + "stop"), RadioButton.Style.DANGER,
                 b -> {
                     nowPlaying = "";
                     queue = List.of();
@@ -868,7 +868,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         }
         if (button == 0 && nowPlaying != null && !nowPlaying.isBlank()
                 && mouseX >= left + 40 && mouseX <= left + 362
-                && mouseY >= top + 85 && mouseY <= top + 101) {
+                && mouseY >= top + 91 && mouseY <= top + 107) {
             RadioUi.TrackTag tag = RadioUi.parseTrackLabel(nowPlaying);
             getMinecraft().keyboardHandler.setClipboard(tag.title());
             showFeedback(RadioText.tr(KEY + "copied"), false);
@@ -896,44 +896,44 @@ public class RadioTransmitterScreen extends RadioScreenBase {
                 powered ? RadioUi.GOOD : RadioUi.MUTED);
 
         // Tarjeta de telemetría superior derecha
-        RadioUi.card(g, left + 224, top + 28, 138, 48, RadioUi.LINE);
+        RadioUi.card(g, left + 224, top + 28, 138, 58, RadioUi.LINE);
         String antText = RadioText.str(KEY + "antenna", antennaHeight, hasTip ? "+P" : "");
         RadioUi.text(g, font, antText, left + 229, top + 51, RadioUi.MUTED);
         RadioUi.textRight(g, font, (int) range + " m", left + 357, top + 51, RadioUi.CYAN);
+        RadioUi.text(g, font, RadioText.str(KEY + "listeners", listeners), left + 229, top + 63, RadioUi.MUTED);
         int energyColor = energyPercent > 50 ? RadioUi.GOOD : energyPercent > 15 ? RadioUi.ACCENT : RadioUi.DANGER;
-        RadioUi.progressBar(g, left + 229, top + 63, 95, 8, energyPercent / 100.0, energyColor);
-        RadioUi.textRight(g, font, energyPercent + "%", left + 357, top + 63, energyColor);
-        RadioUi.text(g, font, RadioText.str(KEY + "listeners", listeners), left + 229, top + 51, RadioUi.MUTED);
+        RadioUi.progressBar(g, left + 229, top + 74, 95, 8, energyPercent / 100.0, energyColor);
+        RadioUi.textRight(g, font, energyPercent + "%", left + 357, top + 74, energyColor);
 
         // Tarjeta de reproducción actual
-        RadioUi.card(g, left + 10, top + 82, 352, 42,
+        RadioUi.card(g, left + 10, top + 90, 352, 34,
                 nowPlaying.isEmpty() ? RadioUi.LINE : (paused ? RadioUi.ACCENT : RadioUi.GOOD));
-        RadioUi.equalizer(g, left + 16, top + 100, !nowPlaying.isEmpty(), paused,
+        RadioUi.equalizer(g, left + 16, top + 106, !nowPlaying.isEmpty(), paused,
                 paused ? RadioUi.ACCENT : RadioUi.GOOD);
         if (nowPlaying.isEmpty()) {
-            RadioUi.text(g, font, RadioText.str(KEY + "no_playback"), left + 40, top + 89, RadioUi.MUTED);
+            RadioUi.text(g, font, RadioText.str(KEY + "no_playback"), left + 40, top + 95, RadioUi.MUTED);
         } else {
             RadioUi.TrackTag tag = RadioUi.parseTrackLabel(nowPlaying);
-            int badgeW = RadioUi.badge(g, font, left + 40, top + 87, tag.tag(), tag.bgColor(), tag.fgColor());
+            int badgeW = RadioUi.badge(g, font, left + 40, top + 93, tag.tag(), tag.bgColor(), tag.fgColor());
             int titleX = left + 44 + badgeW;
             int maxTitleW = left + 280 - titleX;
             if (paused) {
-                int pauseW = RadioUi.badge(g, font, left + 228, top + 87, RadioText.str(KEY + "pause_badge"), 0xFF473318, RadioUi.ACCENT);
+                int pauseW = RadioUi.badge(g, font, left + 228, top + 93, RadioText.str(KEY + "pause_badge"), 0xFF473318, RadioUi.ACCENT);
                 maxTitleW = Math.min(maxTitleW, left + 224 - titleX);
                 if (pauseW < 0) maxTitleW = 0;
             }
-            RadioUi.text(g, font, RadioUi.trim(font, tag.title(), maxTitleW), titleX, top + 89, RadioUi.TEXT);
+            RadioUi.text(g, font, RadioUi.trim(font, tag.title(), maxTitleW), titleX, top + 95, RadioUi.TEXT);
         }
 
         // Progreso de la pista actual o último error de reproducción (visible en la consola).
         if (!lastError.isEmpty()) {
-            RadioUi.text(g, font, RadioUi.trim(font, lastError, 184), left + 40, top + 110, RadioUi.DANGER);
+            RadioUi.text(g, font, RadioUi.trim(font, lastError, 184), left + 40, top + 112, RadioUi.DANGER);
         } else if (!nowPlaying.isEmpty() && durationSeconds >= 0) {
             String progress = CassetteTapeItem.formatDuration(positionSeconds) + " / "
                     + CassetteTapeItem.formatDuration(durationSeconds);
-            RadioUi.text(g, font, progress, left + 40, top + 110, RadioUi.MUTED);
+            RadioUi.text(g, font, progress, left + 40, top + 112, RadioUi.MUTED);
         } else if (!nowPlaying.isEmpty() && positionSeconds > 0) {
-            RadioUi.text(g, font, CassetteTapeItem.formatDuration(positionSeconds), left + 40, top + 110, RadioUi.MUTED);
+            RadioUi.text(g, font, CassetteTapeItem.formatDuration(positionSeconds), left + 40, top + 112, RadioUi.MUTED);
         }
 
         // Contenedor de la pestaña activa
