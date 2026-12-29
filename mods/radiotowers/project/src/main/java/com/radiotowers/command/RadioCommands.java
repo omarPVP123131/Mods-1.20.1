@@ -86,38 +86,6 @@ public final class RadioCommands {
                             }
                             return 1;
                         }))
-                .then(Commands.literal("vol")
-                        .executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            int vol = RadioNetworkManager.getPlayerVolume(player.getUUID());
-                            String bar = "\u2588".repeat(vol / 10) + "\u2591".repeat(10 - vol / 10);
-                            ctx.getSource().sendSuccess(() -> radio("command.radiotowers.volume_current", bar, vol), false);
-                            return 1;
-                        })
-                        .then(Commands.argument("volume", IntegerArgumentType.integer(0, 100))
-                                .executes(ctx -> {
-                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                    int vol = IntegerArgumentType.getInteger(ctx, "volume");
-                                    RadioNetworkManager.setPlayerVolume(player.getUUID(), vol);
-                                    RadioNetworkSavedData.recordVolume(player.getServer(), player.getUUID(), vol);
-                                    RadioVoicechatPlugin.refreshRouting(ctx.getSource().getServer());
-                                    ctx.getSource().sendSuccess(() -> radio("command.radiotowers.volume", vol), false);
-                                    return 1;
-                                })))
-                .then(Commands.literal("off")
-                        .executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            var current = RadioNetworkManager.getPlayerFrequency(player.getUUID());
-                            String station = current.map(f2 -> Reception.find(player, player.level().dimension(), player.blockPosition(), f2)
-                                    .map(s -> s.node().stationName())
-                                    .orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal"))).orElse("");
-                            RadioNetworkManager.untunePlayer(player.getUUID());
-                            RadioVoicechatPlugin.refreshRouting(ctx.getSource().getServer());
-                            ctx.getSource().sendSuccess(() -> current.isEmpty() || station.isEmpty()
-                                    ? radio("command.radiotowers.off")
-                                    : radio("command.radiotowers.off_station", freqCopy(current.get()), station), false);
-                            return 1;
-                        }))
                 .then(Commands.literal("status")
                         .executes(ctx -> {
                             Collection<RadioNetworkManager.TransmitterNode> nodes = RadioNetworkManager.getActiveTransmitters();
@@ -140,46 +108,6 @@ public final class RadioCommands {
                                 ctx.getSource().sendSuccess(() -> line, false);
                             }
                             return nodes.size();
-                        }))
-                .then(Commands.literal("nowplaying")
-                        .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
-                                .executes(ctx -> {
-                                    double freq = DoubleArgumentType.getDouble(ctx, "frequency");
-                                    String label = AudioStreamManager.getActiveLabel(freq);
-                                    int q = AudioStreamManager.getQueueSize(freq);
-                                    ctx.getSource().sendSuccess(() -> label.isEmpty()
-                                            ? radio("command.radiotowers.nowplaying.none")
-                                            : radio("command.radiotowers.nowplaying.playing", labelCopy(label), q), false);
-                                    return 1;
-                                })))
-                .then(Commands.literal("recent")
-                        .executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            var recents = RadioNetworkSavedData.get(ctx.getSource().getServer()).getRecentStations(player.getUUID());
-                            if (recents.isEmpty()) {
-                                ctx.getSource().sendSuccess(() -> radio("command.radiotowers.recent.empty"), false);
-                                return 0;
-                            }
-                            ctx.getSource().sendSuccess(() -> radio("command.radiotowers.recent.header"), false);
-                            for (double freq : recents) {
-                                String station = Reception.find(player, player.level().dimension(), player.blockPosition(), freq)
-                                        .map(s -> s.node().stationName())
-                                        .orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal"));
-                                var line = RadioText.tr("command.radiotowers.recent.node", freqCopy(freq), station);
-                                ctx.getSource().sendSuccess(() -> line, false);
-                            }
-                            return recents.size();
-                        }))
-                .then(Commands.literal("list")
-                        .executes(ctx -> {
-                            List<String> files = AudioStreamManager.listLocalAudioFiles();
-                            if (files.isEmpty()) {
-                                ctx.getSource().sendSuccess(() -> radio("command.radiotowers.list.empty"), false);
-                                return 0;
-                            }
-                            ctx.getSource().sendSuccess(() -> radio("command.radiotowers.list.header"), false);
-                            files.forEach(f -> ctx.getSource().sendSuccess(() -> Component.literal(" - " + f), false));
-                            return files.size();
                         }))
                 .then(Commands.literal("play")
                         .requires(src -> src.hasPermission(2))
