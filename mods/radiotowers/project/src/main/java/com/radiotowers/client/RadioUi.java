@@ -106,7 +106,7 @@ final class RadioUi {
     }
 
     static String trim(Font font, String text, int maxWidth) {
-        if (maxWidth <= 0) return "";
+        if (text == null || maxWidth <= 0) return "";
         if (font.width(text) <= maxWidth) return text;
         return font.plainSubstrByWidth(text, Math.max(0, maxWidth - font.width("..."))) + "...";
     }

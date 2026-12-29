@@ -41,7 +41,7 @@ public class RadioReceiverScreen extends RadioScreenBase {
     private long lastDialClickMs;
 
     public RadioReceiverScreen(OpenRadioScreenPayload data) {
-        super(titleFor(data.mode()), 292, 228);
+        super(titleFor(data.mode()), 292, 240);
         this.mode = data.mode();
         this.pos = data.pos();
         this.frequency = data.frequency();
@@ -88,26 +88,26 @@ public class RadioReceiverScreen extends RadioScreenBase {
         addRenderableWidget(new RadioButton(left + 260, top + 28, 22, 48, ">", RadioButton.Style.NORMAL,
                 b -> dial.step(0.1)).tip("+0.1 MHz"));
 
-        addRenderableWidget(new VolumeSlider(left + 10, top + 164, 272, 18, volume, value -> {
+        addRenderableWidget(new VolumeSlider(left + 10, top + 170, 272, 18, volume, value -> {
             volume = value;
             sendUpdate();
         }));
 
-        powerButton = addRenderableWidget(new RadioButton(left + 10, top + 188, 272, 18, "", RadioButton.Style.NORMAL, b -> {
+        powerButton = addRenderableWidget(new RadioButton(left + 10, top + 192, 272, 18, "", RadioButton.Style.NORMAL, b -> {
             powered = !powered;
             refreshPower();
             sendUpdate();
         }));
         refreshPower();
 
-        aliasInput = addRenderableWidget(new EditBox(font, left + 10, top + 208, 168, 18,
+        aliasInput = addRenderableWidget(new EditBox(font, left + 10, top + 214, 168, 18,
                 RadioText.tr(KEY + "alias_hint")));
         aliasInput.setHint(RadioText.tr(KEY + "alias_hint"));
         String existingAlias = ClientStationAliases.get(frequency);
         aliasInput.setValue(existingAlias == null ? "" : existingAlias);
         aliasInput.setMaxLength(32);
         this.sleepMinutes = RadioClientKeybinds.sleepTimerMinutes();
-        sleepButton = addRenderableWidget(new RadioButton(left + 184, top + 208, 98, 18, sleepLabel(), RadioButton.Style.NORMAL, b -> {
+        sleepButton = addRenderableWidget(new RadioButton(left + 184, top + 214, 98, 18, sleepLabel(), RadioButton.Style.NORMAL, b -> {
             int[] steps = {0, 15, 30, 60};
             int next = steps[0];
             for (int i = 0; i < steps.length; i++) {
@@ -316,6 +316,6 @@ public class RadioReceiverScreen extends RadioScreenBase {
                     RadioUi.DIMENSIONAL);
         }
 
-        feedbackLine(g, left + 10, top + 213, 272, RadioText.str(KEY + "hint"));
+        feedbackLine(g, left + 10, top + 159, 272, RadioText.str(KEY + "hint"));
     }
 }

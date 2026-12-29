@@ -1101,59 +1101,79 @@ public final class AudioStreamManager {
             YoutubeResolveCache.CachedMedia hit = cached.get();
             return new YoutubeMedia(hit.title(), hit.url(), hit.httpHeaders(), hit.durationSeconds(), hit.uploader());
         }
-        List<String> command = new ArrayList<>(List.of(ytDlpExecutable, "--no-warnings", "--no-playlist",
-                "--skip-download", "-f", "bestaudio/best", "--retries", "3", "--dump-single-json",
-                "--extractor-args", "youtube:player_client=web,android,ios"));
-        applyYtDlpOptions(command);
-        command.add("--");
-        command.add(url);
-        Process process = new ProcessBuilder(command).start();
-        if (stream != null) stream.secondaryProcess = process;
-        CompletableFuture<String> output = collectOutput(process.getInputStream());
-        CompletableFuture<String> errors = collectOutput(process.getErrorStream());
-        if (!process.waitFor(resolveTimeoutSeconds(), TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-            output.cancel(true);
-            errors.cancel(true);
+        // Algunos clientes de yt-dlp entregan URLs SABR (VISIONOS/ANDROID_VR) que ffmpeg no puede
+        // descargar (403): se fuerzan clientes con URL directa y, si aun asi viene una SABR, se
+        // reintenta con otro orden de clientes antes de rendirse.
+        boolean sawSabr = false;
+        for (String clients : new String[]{"web,android,ios", "ios,android,web"}) {
+            List<String> command = new ArrayList<>(List.of(ytDlpExecutable, "--no-warnings", "--no-playlist",
+                    "--skip-download", "-f", "bestaudio/best", "--retries", "3", "--dump-single-json",
+                    "--extractor-args", "youtube:player_client=" + clients));
+            applyYtDlpOptions(command);
+            command.add("--");
+            command.add(url);
+            Process process = new ProcessBuilder(command).start();
+            if (stream != null) stream.secondaryProcess = process;
+            CompletableFuture<String> output = collectOutput(process.getInputStream());
+            CompletableFuture<String> errors = collectOutput(process.getErrorStream());
+            if (!process.waitFor(resolveTimeoutSeconds(), TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                output.cancel(true);
+                errors.cancel(true);
+                if (stream != null) stream.secondaryProcess = null;
+                throw new IOException("yt-dlp tardó demasiado al resolver el audio.");
+            }
             if (stream != null) stream.secondaryProcess = null;
-            throw new IOException("yt-dlp tardó demasiado al resolver el audio.");
-        }
-        if (stream != null) stream.secondaryProcess = null;
-        try {
-            String outputText = output.join();
-            String errorText = errors.join();
-            if (process.exitValue() != 0) {
-                throw new IOException("yt-dlp no pudo obtener el audio." + processDiagnostic(errorText));
-            }
-            YtDlpJsonParser.Media media = YtDlpJsonParser.parseSingle(outputText);
-            String headers;
             try {
-                headers = ffmpegHttpHeaders(media.httpHeadersJson());
-            } catch (IOException headersError) {
-                headers = defaultHttpHeaders();
-            }
-            try {
-                java.net.URI uri = java.net.URI.create(media.url());
-                if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
-                        || uri.getHost() == null) {
-                    throw new IOException("yt-dlp devolvió una URL de audio no válida.");
+                String outputText = output.join();
+                String errorText = errors.join();
+                if (process.exitValue() != 0) {
+                    throw new IOException("yt-dlp no pudo obtener el audio." + processDiagnostic(errorText));
                 }
-            } catch (IllegalArgumentException ex) {
-                throw new IOException("yt-dlp devolvió una URL de audio no válida.", ex);
+                YtDlpJsonParser.Media media = YtDlpJsonParser.parseSingle(outputText);
+                if (isSabrUrl(media.url())) {
+                    sawSabr = true;
+                    continue;
+                }
+                String headers;
+                try {
+                    headers = ffmpegHttpHeaders(media.httpHeadersJson());
+                } catch (IOException headersError) {
+                    headers = defaultHttpHeaders();
+                }
+                try {
+                    java.net.URI uri = java.net.URI.create(media.url());
+                    if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                            || uri.getHost() == null) {
+                        throw new IOException("yt-dlp devolvió una URL de audio no válida.");
+                    }
+                } catch (IllegalArgumentException ex) {
+                    throw new IOException("yt-dlp devolvió una URL de audio no válida.", ex);
+                }
+                YoutubeMedia resolved = new YoutubeMedia(media.title(), media.url(), headers,
+                        media.durationSeconds(), media.uploader());
+                MEDIA_CACHE.putMedia(url, new YoutubeResolveCache.CachedMedia(
+                        resolved.title(), resolved.url(), resolved.httpHeaders(),
+                        resolved.durationSeconds(), resolved.uploader()));
+                return resolved;
+            } catch (JsonParseException e) {
+                throw new IOException("yt-dlp devolvió encabezados HTTP no válidos para el audio.", e);
+            } catch (java.util.concurrent.CompletionException e) {
+                if (e.getCause() instanceof IOException ioException) throw ioException;
+                throw new IOException("No se pudo leer la URL del audio.", e);
             }
-            YoutubeMedia resolved = new YoutubeMedia(media.title(), media.url(), headers,
-                    media.durationSeconds(), media.uploader());
-            MEDIA_CACHE.putMedia(url, new YoutubeResolveCache.CachedMedia(
-                    resolved.title(), resolved.url(), resolved.httpHeaders(),
-                    resolved.durationSeconds(), resolved.uploader()));
-            return resolved;
-        } catch (JsonParseException e) {
-            throw new IOException("yt-dlp devolvió encabezados HTTP no válidos para el audio.", e);
-        } catch (java.util.concurrent.CompletionException e) {
-            if (e.getCause() instanceof IOException ioException) throw ioException;
-            throw new IOException("No se pudo leer la URL del audio.", e);
         }
+        throw new IOException(sawSabr
+                ? "yt-dlp devolvió una URL SABR no reproducible (403)."
+                : "yt-dlp no pudo obtener el audio.");
     }
+
+    /** Marcadores de URL SABR de YouTube (no descargables por ffmpeg: responden 403). */
+    private static boolean isSabrUrl(String url) {
+        return url != null && (url.contains("c=VISIONOS") || url.contains("c=ANDROID_VR")
+                || url.contains("&sq=") || url.contains("/sq/"));
+    }
+
 
     private static String defaultHttpHeaders() {
         return "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36\r\n"

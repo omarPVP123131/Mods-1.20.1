@@ -5,7 +5,6 @@ import com.radiotowers.network.OpenRadioScreenPayload;
 import com.radiotowers.network.RadioActionPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -41,12 +40,10 @@ public class RequestTicketScreen extends Screen {
         addRenderableWidget(input);
         input.setFocused(true);
 
-        addRenderableWidget(Button.builder(Component.translatable("screen.radiotowers.ticket.send"), b -> submit())
-                .bounds(cx - 106, cy + 24, 102, 20)
-                .build());
-        addRenderableWidget(Button.builder(Component.translatable("screen.radiotowers.ticket.cancel"), b -> onClose())
-                .bounds(cx + 4, cy + 24, 102, 20)
-                .build());
+        addRenderableWidget(new RadioButton(cx - 106, cy + 24, 102, 20,
+                Component.translatable("screen.radiotowers.ticket.send"), RadioButton.Style.CYAN, b -> submit()));
+        addRenderableWidget(new RadioButton(cx + 4, cy + 24, 102, 20,
+                Component.translatable("screen.radiotowers.ticket.cancel"), RadioButton.Style.NORMAL, b -> onClose()));
     }
 
     private void submit() {
