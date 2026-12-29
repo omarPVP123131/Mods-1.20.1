@@ -50,7 +50,7 @@ public final class RadioHud {
                                 var pos = center.offset(dx, dy, dz);
                                 if (mc.level.getBlockState(pos).is(ModBlocks.RADIO_SPEAKER.get())
                                         && mc.level.getBlockEntity(pos)
-                                                instanceof com.radiotowers.block.RadioSpeakerBlockEntity spk
+                                                instanceof com.radiotowers.blockentity.RadioSpeakerBlockEntity spk
                                         && Math.abs(spk.getFrequency() - freq) < 0.05) {
                                     speakerNearCache = true;
                                     break outer;
