@@ -7,6 +7,7 @@ import com.radiotowers.blockentity.RadioReceiverBlockEntity;
 import com.radiotowers.blockentity.RadioTransmitterBlockEntity;
 import com.radiotowers.client.ClientScreenOpener;
 import com.radiotowers.item.RemoteControlItem;
+import com.radiotowers.registry.ModItems;
 import com.radiotowers.item.RequestTicketItem;
 import com.radiotowers.radio.RadioNetworkManager;
 import com.radiotowers.radio.RadioNetworkSavedData;
@@ -91,9 +92,9 @@ public final class ModNetworking {
     private static final Map<UUID, String> hudSignatures = new java.util.HashMap<>();
     private static final Map<UUID, Long> hudSentMs = new java.util.HashMap<>();
 
-    /** Firma barata del estado visible del HUD; si no cambio y paso <5s se salta el envio
+    /** Firma barata del estado visible del HUD; si no cambio y paso <3s se salta el envio
      *  (ahorra Reception.find + construir/serializar el payload en reposo/pausa).
-     *  Latido a los 5s: el cliente descarta estados de mas de 6s. */
+     *  Latido a los 3s: el cliente descarta estados de mas de 10s (margen anti-parpadeo con lag). */
     private static boolean hudUnchanged(ServerPlayer player, double freq) {
         long now = System.currentTimeMillis();
         var pos = player.blockPosition();
@@ -107,7 +108,7 @@ public final class ModNetworking {
                 + "|" + (pos.getX() >> 4) + "," + (pos.getY() >> 4) + "," + (pos.getZ() >> 4);
         UUID id = player.getUUID();
         Long lastSent = hudSentMs.get(id);
-        if (signature.equals(hudSignatures.get(id)) && lastSent != null && now - lastSent < 5000) {
+        if (signature.equals(hudSignatures.get(id)) && lastSent != null && now - lastSent < 3000) {
             return true;
         }
         hudSignatures.put(id, signature);
@@ -115,12 +116,26 @@ public final class ModNetworking {
         return false;
     }
 
-    /** Empuja el estado de "ahora suena" a los jugadores sintonizados sin pantalla abierta (alimenta el HUD). */
+    /** Empuja el estado de "ahora suena" a los jugadores sin pantalla abierta (alimenta el HUD):
+     *  sintonizados (su emisora), junto a un altavoz (la de ese altavoz) o llevando la radio
+     *  portatil/sintetizador encima (tarjeta visible aunque no este sintonizada). */
     private static void tickHudStates(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (OPEN_SCREENS.containsKey(player.getUUID())) continue;
             Optional<Double> tuned = RadioNetworkManager.getPlayerFrequency(player.getUUID());
-            if (tuned.isPresent() && !hudUnchanged(player, tuned.get())) sendHudState(player, tuned.get());
+            if (tuned.isPresent()) {
+                if (!hudUnchanged(player, tuned.get())) sendHudState(player, tuned.get(), true);
+                continue;
+            }
+            Optional<RadioNetworkManager.SpeakerNode> speaker = RadioNetworkManager.findSpeakerNear(
+                    player.level().dimension(), player.blockPosition(), 4.0);
+            if (speaker.isPresent()) {
+                double freq = speaker.get().frequency();
+                if (!hudUnchanged(player, freq)) sendHudState(player, freq, true);
+            } else if (player.getInventory().hasAnyMatching(stack -> stack.is(ModItems.PORTABLE_RADIO.get())
+                    || stack.is(ModItems.DIMENSIONAL_SYNTHESIZER.get()))) {
+                if (!hudUnchanged(player, 98.5)) sendHudState(player, 98.5, false);
+            }
         }
     }
 
@@ -151,15 +166,17 @@ public final class ModNetworking {
         return (int) n;
     }
 
-    private static void sendHudState(ServerPlayer player, double freq) {
-        var sigOpt = Reception.find(player, player.level().dimension(), player.blockPosition(), freq);
+    private static void sendHudState(ServerPlayer player, double freq, boolean powered) {
+        var sigOpt = powered
+                ? Reception.find(player, player.level().dimension(), player.blockPosition(), freq)
+                : Optional.<Reception.Signal>empty();
         StationStatePayload.Link link = sigOpt.map(sig -> {
             if (sig.dimensional()) return StationStatePayload.Link.DIMENSIONAL;
             return sig.node().isRepeater() ? StationStatePayload.Link.REPEATER : StationStatePayload.Link.TOWER;
         }).orElse(StationStatePayload.Link.NONE);
         PacketDistributor.sendToPlayer(player, new StationStatePayload(
                 freq,
-                true,
+                powered,
                 sigOpt.map(s -> s.node().stationName()).orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal")),
                 sigOpt.isPresent() ? AudioStreamManager.getActiveLabel(freq) : "",
                 sigOpt.isPresent() && AudioStreamManager.isPaused(freq),

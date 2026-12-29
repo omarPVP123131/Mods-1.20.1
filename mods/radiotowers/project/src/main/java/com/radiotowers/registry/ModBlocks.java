@@ -18,7 +18,8 @@ public class ModBlocks {
                     .strength(3.5F, 6.0F)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(RadioTransmitterBlock.POWERED) ? 6 : 0)
-                    .requiresCorrectToolForDrops()));
+                    .requiresCorrectToolForDrops()
+                    .noOcclusion()));
 
     public static final DeferredBlock<Block> ANTENNA_SEGMENT = BLOCKS.register("antenna_segment",
             () -> new AntennaSegmentBlock(BlockBehaviour.Properties.of()
@@ -43,21 +44,24 @@ public class ModBlocks {
                     .strength(3.0F, 5.0F)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(SignalRepeaterBlock.ACTIVE) ? 5 : 0)
-                    .requiresCorrectToolForDrops()));
+                    .requiresCorrectToolForDrops()
+                    .noOcclusion()));
 
     public static final DeferredBlock<Block> RADIO_RECEIVER = BLOCKS.register("radio_receiver",
             () -> new RadioReceiverBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
                     .strength(2.5F, 4.0F)
                     .sound(SoundType.METAL)
-                    .requiresCorrectToolForDrops()));
+                    .requiresCorrectToolForDrops()
+                    .noOcclusion()));
 
     public static final DeferredBlock<Block> RADIO_SPEAKER = BLOCKS.register("radio_speaker",
             () -> new RadioSpeakerBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_BLACK)
                     .strength(2.5F, 4.0F)
                     .sound(SoundType.METAL)
-                    .requiresCorrectToolForDrops()));
+                    .requiresCorrectToolForDrops()
+                    .noOcclusion()));
 
     public static final DeferredBlock<Block> STUDIO_MIC = BLOCKS.register("studio_mic",
             () -> new StudioMicBlock(BlockBehaviour.Properties.of()
@@ -74,5 +78,6 @@ public class ModBlocks {
                     .strength(2.5F, 4.0F)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(CassetteRecorderBlock.RECORDING) ? 5 : 0)
-                    .requiresCorrectToolForDrops()));
+                    .requiresCorrectToolForDrops()
+                    .noOcclusion()));
 }

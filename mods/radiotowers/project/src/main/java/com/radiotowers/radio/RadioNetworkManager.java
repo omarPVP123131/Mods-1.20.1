@@ -155,6 +155,21 @@ public final class RadioNetworkManager {
         return true;
     }
 
+    /** Altavoz registrado mas cercano a una posicion (para el HUD de jugadores no sintonizados). */
+    public static Optional<SpeakerNode> findSpeakerNear(ResourceKey<Level> dim, BlockPos pos, double maxDistance) {
+        SpeakerNode best = null;
+        double bestDistSq = maxDistance * maxDistance;
+        for (SpeakerNode node : SPEAKERS.values()) {
+            if (!node.dimension().equals(dim)) continue;
+            double dSq = node.pos().distSqr(pos);
+            if (dSq <= bestDistSq) {
+                bestDistSq = dSq;
+                best = node;
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
     public static void registerSpeaker(ResourceKey<Level> dim, BlockPos pos, double frequency) {
         SpeakerNode node = new SpeakerNode(dim, pos.immutable(), normalizeFreq(frequency));
         SPEAKERS.put(key(dim, pos), node);

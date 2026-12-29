@@ -29,7 +29,7 @@ public final class RadioHud {
 
     @EventBusSubscriber(modid = RadioTowersMod.MOD_ID, value = Dist.CLIENT)
     public static class Handler {
-        private static final long MAX_STATE_AGE_MS = 6_000;
+        private static final long MAX_STATE_AGE_MS = 10_000;
         private static long lastVolumeAdjustMs;
         private static long lastSpeakerCheckMs;
         private static double lastSpeakerFreq = Double.NaN;
