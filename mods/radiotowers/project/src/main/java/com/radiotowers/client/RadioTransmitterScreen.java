@@ -850,7 +850,6 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
-    @Override
     /** Clic en la tarjeta de reproduccion actual: copia la pista al portapapeles (paridad con el receptor). */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
@@ -865,6 +864,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    @Override
     protected void content(GuiGraphics g, int mouseX, int mouseY) {
         // Cabecera
         int statusX = left + 292;
