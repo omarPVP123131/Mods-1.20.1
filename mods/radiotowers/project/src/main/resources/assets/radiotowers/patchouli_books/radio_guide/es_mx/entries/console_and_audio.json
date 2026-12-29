@@ -21,7 +21,7 @@
     {
       "type": "patchouli:text",
       "title": "Comandos y casetes",
-      "text": "/radio list, play, stream, queue, nowplaying, skip, clearqueue y stop controlan el audio por comando. Sostén un casete y usa /radio record <archivo/URL> [título], luego haz clic derecho con él en una torre para encolarlo."
+      "text": "La consola del Transmisor controla la reproducción (pestañas Sonidos, Enlace y Cola) y la escucha se maneja desde los bloques y las pantallas. Los comandos de operador (/radio play, stream, queue, skip, clearqueue, stop) siguen disponibles pero ya no salen en /radio help. Sostén un casete y usa /radio record <archivo/URL> [título], luego haz clic derecho con él en una torre para encolarlo."
     },
     {
       "type": "patchouli:text",

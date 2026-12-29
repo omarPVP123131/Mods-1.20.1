@@ -469,5 +469,11 @@
   "command.radiotowers.help.radioalias": "/radioalias <frequency> <name|clear> — Local alias for a station (only you see it)",
   "command.radiotowers.help.radiosleep": "/radiosleep <minutes> — Auto-off the radio after N minutes (0 cancels)",
   "command.radiotowers.off_station": "You stopped listening to %s (%s)",
-  "screen.radiotowers.receiver.listeners": "%s listeners"
+  "screen.radiotowers.receiver.listeners": "%s listeners",
+  "key.radiotowers.toggle_hud": "Show/hide the radio card",
+  "message.radiotowers.hud_hidden": "Card hidden (press H to show it)",
+  "message.radiotowers.hud_shown": "Card visible",
+  "screen.radiotowers.receiver.sleep": "Timer: %s",
+  "screen.radiotowers.receiver.sleep_off": "-",
+  "screen.radiotowers.receiver.alias_hint": "Local alias (only you)..."
 }

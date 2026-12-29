@@ -2,6 +2,8 @@ package com.radiotowers.client;
 
 import com.radiotowers.RadioTowersMod;
 import com.radiotowers.item.CassetteTapeItem;
+import com.radiotowers.registry.ModBlocks;
+import com.radiotowers.registry.ModItems;
 import com.radiotowers.network.StationStatePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -28,6 +30,38 @@ public final class RadioHud {
     public static class Handler {
         private static final long MAX_STATE_AGE_MS = 6_000;
         private static long lastVolumeAdjustMs;
+        private static long lastSpeakerCheckMs;
+        private static double lastSpeakerFreq = Double.NaN;
+        private static boolean speakerNearCache;
+
+        /** Hay un altavoz cerca (radio de 3, altura 2) en la frecuencia indicada, escaneado cada segundo. */
+        private static boolean speakerNear(Minecraft mc, double freq) {
+            long now = System.currentTimeMillis();
+            if (now - lastSpeakerCheckMs > 1000 || Math.abs(freq - lastSpeakerFreq) > 0.001) {
+                lastSpeakerCheckMs = now;
+                lastSpeakerFreq = freq;
+                speakerNearCache = false;
+                if (mc.player != null && mc.level != null) {
+                    var center = mc.player.blockPosition();
+                    outer:
+                    for (int dx = -3; dx <= 3; dx++) {
+                        for (int dy = -2; dy <= 2; dy++) {
+                            for (int dz = -3; dz <= 3; dz++) {
+                                var pos = center.offset(dx, dy, dz);
+                                if (mc.level.getBlockState(pos).is(ModBlocks.RADIO_SPEAKER.get())
+                                        && mc.level.getBlockEntity(pos)
+                                                instanceof com.radiotowers.block.RadioSpeakerBlockEntity spk
+                                        && Math.abs(spk.getFrequency() - freq) < 0.05) {
+                                    speakerNearCache = true;
+                                    break outer;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return speakerNearCache;
+        }
 
         @SubscribeEvent
         public static void onRenderGui(RenderGuiEvent.Post event) {
@@ -36,15 +70,19 @@ public final class RadioHud {
             StationStatePayload state = ClientScreenOpener.lastHudState();
             if (state == null) return;
             if (System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() > MAX_STATE_AGE_MS) return;
+            if (ClientStationAliases.hudHidden()) return;
+            boolean carriesRadio = RadioClientKeybinds.carries(mc.player, ModItems.PORTABLE_RADIO.get())
+                    || RadioClientKeybinds.carries(mc.player, ModItems.DIMENSIONAL_SYNTHESIZER.get());
+            if (!carriesRadio && !speakerNear(mc, state.frequency())) return;
 
             GuiGraphics g = event.getGuiGraphics();
             var font = mc.font;
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
-            int panelW = 236;
+            int panelW = 214;
             int panelH = 34;
-            int x = (sw - panelW) / 2;
-            int y = sh - 66;
+            int x = sw - panelW - 8;
+            int y = sh - 70;
 
             g.fill(x, y, x + panelW, y + panelH, 0xC010141C);
             g.fill(x, y, x + panelW, y + 1, 0xFFFFB454);
@@ -132,13 +170,14 @@ public final class RadioHud {
             StationStatePayload state = ClientScreenOpener.lastHudState();
             if (state == null || !state.powered()) return;
             if (System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() > MAX_STATE_AGE_MS) return;
+            if (ClientStationAliases.hudHidden()) return;
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
-            int x = (sw - 236) / 2;
-            int y = sh - 66;
+            int x = sw - 214 - 8;
+            int y = sh - 70;
             double mx = event.getMouseX();
             double my = event.getMouseY();
-            if (mx < x || mx > x + 236 || my < y || my > y + 34) return;
+            if (mx < x || mx > x + 214 || my < y || my > y + 34) return;
             int delta = (int) Math.signum(event.getScrollDeltaY());
             if (delta == 0) return;
             int volume = Math.max(0, Math.min(100, state.volume() + delta * 5));

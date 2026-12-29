@@ -23,6 +23,22 @@ public final class ClientStationAliases {
 
     private ClientStationAliases() {}
 
+    private static final String HUD_HIDDEN_KEY = "__hud_hidden";
+
+    public static boolean hudHidden() {
+        return "true".equals(load().get(HUD_HIDDEN_KEY));
+    }
+
+    public static boolean setHudHidden(boolean hidden) {
+        Map<String, String> map = load();
+        synchronized (ClientStationAliases.class) {
+            if (hidden) map.put(HUD_HIDDEN_KEY, "true");
+            else map.remove(HUD_HIDDEN_KEY);
+        }
+        save(map);
+        return hidden;
+    }
+
     private static synchronized Map<String, String> load() {
         if (aliases != null) return aliases;
         aliases = new LinkedHashMap<>();

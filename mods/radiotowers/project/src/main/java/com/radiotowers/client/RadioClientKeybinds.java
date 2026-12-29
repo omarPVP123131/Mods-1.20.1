@@ -49,6 +49,13 @@ public final class RadioClientKeybinds {
             "key.categories.radiotowers"
     );
 
+    public static final KeyMapping TOGGLE_HUD = new KeyMapping(
+            "key.radiotowers.toggle_hud",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_H,
+            "key.categories.radiotowers"
+    );
+
     private static int lastVolume = 100;
     private static boolean muted;
 
@@ -69,6 +76,14 @@ public final class RadioClientKeybinds {
         sleepDeadlineMs = minutes <= 0 ? 0 : System.currentTimeMillis() + minutes * 60_000L;
     }
 
+    /** Minutos restantes del temporizador (redondeado hacia arriba); 0 si no hay ninguno. */
+    public static int sleepTimerMinutes() {
+        if (sleepDeadlineMs <= 0) return 0;
+        long remaining = sleepDeadlineMs - System.currentTimeMillis();
+        if (remaining <= 0) return 0;
+        return (int) Math.min(240, (remaining + 59_999) / 60_000);
+    }
+
     private RadioClientKeybinds() {}
 
     @SubscribeEvent
@@ -77,9 +92,10 @@ public final class RadioClientKeybinds {
         event.register(OPEN_REQUEST);
         event.register(OPEN_REMOTE);
         event.register(TOGGLE_MUTE);
+        event.register(TOGGLE_HUD);
     }
 
-    private static boolean carries(Player player, Item item) {
+    static boolean carries(Player player, Item item) {
         return player.getInventory().hasAnyMatching(s -> s.is(item))
                 || player.getOffhandItem().is(item)
                 || CuriosCompat.hasCurio(player, item);
@@ -148,6 +164,12 @@ public final class RadioClientKeybinds {
                     mc.player.displayClientMessage(
                             RadioText.tr("message.radiotowers.muted"), false);
                 }
+            }
+            while (TOGGLE_HUD.consumeClick()) {
+                boolean hidden = ClientStationAliases.setHudHidden(!ClientStationAliases.hudHidden());
+                mc.player.displayClientMessage(RadioText.tr(hidden
+                        ? "message.radiotowers.hud_hidden"
+                        : "message.radiotowers.hud_shown"), false);
             }
         }
     }

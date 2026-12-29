@@ -5,6 +5,7 @@ import com.radiotowers.network.RadioActionPayload;
 import com.radiotowers.network.StationStatePayload;
 import com.radiotowers.util.RadioText;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -33,6 +34,9 @@ public class RadioReceiverScreen extends RadioScreenBase {
 
     private FrequencyDial dial;
     private RadioButton powerButton;
+    private EditBox aliasInput;
+    private RadioButton sleepButton;
+    private int sleepMinutes;
 
     public RadioReceiverScreen(OpenRadioScreenPayload data) {
         super(titleFor(data.mode()), 292, 228);
@@ -93,6 +97,41 @@ public class RadioReceiverScreen extends RadioScreenBase {
             sendUpdate();
         }));
         refreshPower();
+
+        aliasInput = addRenderableWidget(new EditBox(font, left + 10, top + 208, 168, 18,
+                RadioText.tr(KEY + "alias_hint")));
+        aliasInput.setHint(RadioText.tr(KEY + "alias_hint"));
+        String existingAlias = ClientStationAliases.get(frequency);
+        aliasInput.setValue(existingAlias == null ? "" : existingAlias);
+        aliasInput.setMaxLength(32);
+        this.sleepMinutes = RadioClientKeybinds.sleepTimerMinutes();
+        sleepButton = addRenderableWidget(new RadioButton(left + 184, top + 208, 98, 18, sleepLabel(), RadioButton.Style.NORMAL, b -> {
+            int[] steps = {0, 15, 30, 60};
+            int next = steps[0];
+            for (int i = 0; i < steps.length; i++) {
+                if (steps[i] == sleepMinutes) {
+                    next = steps[(i + 1) % steps.length];
+                    break;
+                }
+            }
+            sleepMinutes = next;
+            RadioClientKeybinds.setSleepTimer(sleepMinutes);
+            sleepButton.setMessage(sleepLabel());
+        }));
+    }
+
+    private Component sleepLabel() {
+        return RadioText.tr(KEY + "sleep", sleepMinutes <= 0
+                ? RadioText.str(KEY + "sleep_off")
+                : sleepMinutes + " min");
+    }
+
+    @Override
+    public void removed() {
+        if (aliasInput != null) {
+            ClientStationAliases.set(frequency, aliasInput.getValue());
+        }
+        super.removed();
     }
 
     public void applyState(StationStatePayload state) {

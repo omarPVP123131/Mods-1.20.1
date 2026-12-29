@@ -75,7 +75,7 @@ public final class RadioCommands {
                             var src = ctx.getSource();
                             src.sendSuccess(() -> radio("command.radiotowers.help.header"), false);
                             src.sendSuccess(() -> radio("command.radiotowers.help.player"), false);
-                            for (String cmd : List.of("tune", "vol", "off", "status", "nowplaying", "recent", "radioalias", "radiosleep", "list", "record", "recordnow", "help")) {
+                            for (String cmd : List.of("status", "record", "recordnow", "help")) {
                                 src.sendSuccess(() -> radio("command.radiotowers.help." + cmd), false);
                             }
                             if (src.hasPermission(2)) {

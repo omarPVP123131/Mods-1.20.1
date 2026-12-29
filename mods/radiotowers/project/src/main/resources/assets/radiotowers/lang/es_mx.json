@@ -469,5 +469,11 @@
   "command.radiotowers.help.radioalias": "/radioalias <frecuencia> <nombre|clear> — Alias local para una emisora (solo lo ves tú)",
   "command.radiotowers.help.radiosleep": "/radiosleep <minutos> — Apaga sola la radio tras N minutos (0 cancela)",
   "command.radiotowers.off_station": "Has dejado de escuchar el %s (%s)",
-  "screen.radiotowers.receiver.listeners": "%s oyentes"
+  "screen.radiotowers.receiver.listeners": "%s oyentes",
+  "key.radiotowers.toggle_hud": "Mostrar/ocultar la tarjetita de radio",
+  "message.radiotowers.hud_hidden": "Tarjetita oculta (tecla H para mostrarla)",
+  "message.radiotowers.hud_shown": "Tarjetita visible",
+  "screen.radiotowers.receiver.sleep": "Temporizador: %s",
+  "screen.radiotowers.receiver.sleep_off": "-",
+  "screen.radiotowers.receiver.alias_hint": "Alias local (solo tú)..."
 }
