@@ -54,18 +54,18 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           set -uo pipefail
-          gradle build --console=plain --stacktrace 2>&1 | tee gradle-build.log
+          gradle build --console=plain --stacktrace 2>&1 | tee gradle-build.log || true
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
             {
               echo "### Gradle build fallo (exit $code)"
               echo '```text'
-              grep -E "error:|FAILED|What went wrong|Could not|Execution failed|FAILURE:" gradle-build.log | head -40
+              grep -E "error:|FAILED|What went wrong|Could not|Execution failed|FAILURE:|\.java:[0-9]+:|AssertionFailedError|expected:" gradle-build.log | head -40
               echo '--- cola del log ---'
               tail -n 60 gradle-build.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            grep -E "error:|FAILED|What went wrong|AssertionFailedError|expected:" gradle-build.log | head -20 | while IFS= read -r line; do echo "::error::$line"; done || true
+            grep -E "error:|FAILED|What went wrong|\.java:[0-9]+:|AssertionFailedError|expected:" gradle-build.log | head -20 | while IFS= read -r line; do echo "::error::$line"; done || true
             echo "::error::Gradle build fallo con exit $code (detalle en el resumen de la corrida)"
           fi
           exit "$code"
