@@ -54,8 +54,10 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           set -uo pipefail
-          gradle build --console=plain --stacktrace 2>&1 | tee gradle-build.log || true
+          set +e
+          gradle build --console=plain --stacktrace 2>&1 | tee gradle-build.log
           code=${PIPESTATUS[0]}
+          set -e
           if [ "$code" -ne 0 ]; then
             {
               echo "### Gradle build fallo (exit $code)"
