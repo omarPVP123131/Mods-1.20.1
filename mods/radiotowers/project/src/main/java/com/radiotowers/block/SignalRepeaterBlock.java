@@ -5,6 +5,9 @@ import com.radiotowers.blockentity.SignalRepeaterBlockEntity;
 import com.radiotowers.registry.ModBlockEntities;
 import com.radiotowers.audio.AudioStreamManager;
 import com.radiotowers.radio.RadioNetworkManager;
+import com.radiotowers.radio.RadioNetworkSavedData;
+import com.radiotowers.radio.Reception;
+import com.radiotowers.voice.RadioVoicechatPlugin;
 import com.radiotowers.util.RadioText;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
@@ -77,10 +80,16 @@ public class SignalRepeaterBlock extends BaseEntityBlock {
                     freq, (int) repeater.getRange())), true);
             if (repeater.isLinked() && player instanceof ServerPlayer serverPlayer) {
                 double freqValue = repeater.getFrequency();
+                RadioNetworkManager.tunePlayer(serverPlayer.getUUID(), freqValue);
+                RadioNetworkSavedData.recordTuned(level.getServer(), serverPlayer.getUUID(), freqValue, true);
+                RadioVoicechatPlugin.refreshRouting(level.getServer());
+                String station = Reception.find(serverPlayer, level.dimension(), pos, freqValue)
+                        .map(s -> s.node().stationName())
+                        .orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal"));
                 String playing = AudioStreamManager.getActiveLabel(freqValue);
                 player.displayClientMessage(RadioText.repeater(playing.isEmpty()
-                        ? RadioText.tr("message.radiotowers.meter.nothing")
-                        : RadioText.tr("message.radiotowers.meter.now_playing", playing)), false);
+                        ? RadioText.tr("command.radiotowers.tuned_station", freq + " MHz", station)
+                        : RadioText.tr("command.radiotowers.tuned_playing", freq + " MHz", station, playing)), false);
                 player.displayClientMessage(RadioText.repeater(RadioText.tr(
                         "message.radiotowers.meter.queue", AudioStreamManager.getQueueSize(freqValue))), false);
                 long listeners = level.getServer().getPlayerList().getPlayers().stream()

@@ -50,7 +50,7 @@ public final class RadioCommands {
         return String.format(Locale.ROOT, "%.1f MHz", freq);
     }
 
-    /** Frecuencia visible con estilo; al hacer clic copia el numero listo para /radio tune. */
+    /** Frecuencia visible con estilo; al hacer clic copia el numero (para pegarlo donde haga falta). */
     private static Component freqCopy(double freq) {
         String plain = String.format(Locale.ROOT, "%.1f", freq);
         return Component.literal(freqText(freq)).withStyle(s -> s
@@ -86,55 +86,6 @@ public final class RadioCommands {
                             }
                             return 1;
                         }))
-                .then(Commands.literal("tune")
-                        .executes(ctx -> {
-                            ServerPlayer player = ctx.getSource().getPlayerOrException();
-                            var current = RadioNetworkManager.getPlayerFrequency(player.getUUID());
-                            if (current.isEmpty()) {
-                                ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned_none"), false);
-                            } else {
-                                double freq = current.get();
-                                var signal = Reception.find(player, player.level().dimension(), player.blockPosition(), freq);
-                                if (signal.isPresent()) {
-                                    String station = signal.get().node().stationName();
-                                    String playing = AudioStreamManager.getActiveLabel(freq);
-                                    ctx.getSource().sendSuccess(() -> playing.isEmpty()
-                                            ? radio("command.radiotowers.tuned_station", freqCopy(freq), station)
-                                            : radio("command.radiotowers.tuned_playing", freqCopy(freq), station, labelCopy(playing)), false);
-                                } else {
-                                    ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned", freqCopy(freq)), false);
-                                }
-                            }
-                            return 1;
-                        })
-                        .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
-                                .suggests((sctx, builder) -> {
-                                    var seen = new java.util.LinkedHashSet<String>();
-                                    String prefix = builder.getRemaining();
-                                    for (var node : RadioNetworkManager.getActiveTransmitters()) {
-                                        String f2 = String.format(Locale.ROOT, "%.1f", node.frequency());
-                                        if (f2.startsWith(prefix) && seen.add(f2)) builder.suggest(f2);
-                                    }
-                                    return CompletableFuture.completedFuture(builder.build());
-                                })
-                                .executes(ctx -> {
-                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                    double freq = RadioNetworkManager.normalizeFreq(DoubleArgumentType.getDouble(ctx, "frequency"));
-                                    RadioNetworkManager.tunePlayer(player.getUUID(), freq);
-                                    RadioNetworkSavedData.recordTuned(ctx.getSource().getServer(), player.getUUID(), freq, true);
-                                    RadioVoicechatPlugin.refreshRouting(ctx.getSource().getServer());
-                                    var signal = Reception.find(player, player.level().dimension(), player.blockPosition(), freq);
-                                    if (signal.isPresent()) {
-                                        String station = signal.get().node().stationName();
-                                        String playing = AudioStreamManager.getActiveLabel(freq);
-                                        ctx.getSource().sendSuccess(() -> playing.isEmpty()
-                                                ? radio("command.radiotowers.tuned_station", freqCopy(freq), station)
-                                                : radio("command.radiotowers.tuned_playing", freqCopy(freq), station, labelCopy(playing)), false);
-                                    } else {
-                                        ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned", freqCopy(freq)), false);
-                                    }
-                                    return 1;
-                                })))
                 .then(Commands.literal("vol")
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();

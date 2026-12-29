@@ -39,6 +39,10 @@ public class DimensionalSynthesizerItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+            if (player.isShiftKeyDown()) {
+                PortableRadioItem.seekNearest(serverPlayer, true);
+                return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+            }
             Optional<Double> currentFreq = RadioNetworkManager.getPlayerFrequency(player.getUUID());
             double freq = currentFreq.orElse(98.5);
             boolean powered = currentFreq.isPresent();

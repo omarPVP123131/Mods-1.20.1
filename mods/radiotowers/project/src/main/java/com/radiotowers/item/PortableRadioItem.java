@@ -4,6 +4,9 @@ import com.radiotowers.audio.AudioStreamManager;
 import com.radiotowers.network.ModNetworking;
 import com.radiotowers.network.OpenRadioScreenPayload;
 import com.radiotowers.radio.RadioNetworkManager;
+import com.radiotowers.radio.RadioNetworkSavedData;
+import com.radiotowers.util.RadioText;
+import com.radiotowers.voice.RadioVoicechatPlugin;
 import com.radiotowers.radio.Reception;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,9 +27,45 @@ public class PortableRadioItem extends Item {
     }
 
     @Override
+    /** Mayus+clic derecho: sintoniza la emisora activa mas cercana (sin comandos).
+     *  Con el sintetizador (dimensional=true) tambien valen las de otras dimensiones. */
+    static void seekNearest(ServerPlayer player, boolean dimensional) {
+        var dim = player.level().dimension();
+        var pos = player.blockPosition();
+        RadioNetworkManager.TransmitterNode best = null;
+        double bestScore = Double.MAX_VALUE;
+        for (var node : RadioNetworkManager.getActiveTransmitters()) {
+            boolean local = node.inRange(dim, pos);
+            if (!local && !dimensional) continue;
+            if (!local && node.isRepeater()) continue;
+            double score = local ? node.distanceTo(dim, pos) : 1.0E9 + Math.abs(node.frequency());
+            if (score < bestScore) {
+                bestScore = score;
+                best = node;
+            }
+        }
+        if (best == null) {
+            player.displayClientMessage(RadioText.tr("command.radiotowers.tuned_none"), true);
+            return;
+        }
+        double freq = best.frequency();
+        RadioNetworkManager.tunePlayer(player.getUUID(), freq);
+        RadioNetworkSavedData.recordTuned(player.getServer(), player.getUUID(), freq, true);
+        RadioVoicechatPlugin.refreshRouting(player.getServer());
+        String freqText = String.format(java.util.Locale.ROOT, "%.1f MHz", freq);
+        String playing = AudioStreamManager.getActiveLabel(freq);
+        player.displayClientMessage(playing.isEmpty()
+                ? RadioText.tr("command.radiotowers.tuned_station", freqText, best.stationName())
+                : RadioText.tr("command.radiotowers.tuned_playing", freqText, best.stationName(), playing), false);
+    }
+
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+            if (player.isShiftKeyDown()) {
+                seekNearest(serverPlayer, false);
+                return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+            }
             Optional<Double> currentFreq = RadioNetworkManager.getPlayerFrequency(player.getUUID());
             double freq = currentFreq.orElse(98.5);
             boolean powered = currentFreq.isPresent();

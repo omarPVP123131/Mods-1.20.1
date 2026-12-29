@@ -4,6 +4,8 @@ import com.mojang.serialization.MapCodec;
 import com.radiotowers.blockentity.RadioSpeakerBlockEntity;
 import com.radiotowers.audio.AudioStreamManager;
 import com.radiotowers.radio.RadioNetworkManager;
+import com.radiotowers.radio.RadioNetworkSavedData;
+import com.radiotowers.voice.RadioVoicechatPlugin;
 import com.radiotowers.radio.Reception;
 import net.minecraft.server.level.ServerPlayer;
 import com.radiotowers.util.RadioText;
@@ -61,15 +63,16 @@ public class RadioSpeakerBlock extends BaseEntityBlock {
                     freq)), true);
             if (speaker.isPowered() && player instanceof ServerPlayer serverPlayer) {
                 double freqValue = speaker.getFrequency();
+                RadioNetworkManager.tunePlayer(serverPlayer.getUUID(), freqValue);
+                RadioNetworkSavedData.recordTuned(level.getServer(), serverPlayer.getUUID(), freqValue, true);
+                RadioVoicechatPlugin.refreshRouting(level.getServer());
                 String station = Reception.find(serverPlayer, level.dimension(), pos, freqValue)
                         .map(s -> s.node().stationName())
                         .orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal"));
-                player.displayClientMessage(RadioText.speaker(RadioText.tr(
-                        "message.radiotowers.meter.speaker.title", station)), false);
                 String playing = AudioStreamManager.getActiveLabel(freqValue);
                 player.displayClientMessage(RadioText.speaker(playing.isEmpty()
-                        ? RadioText.tr("message.radiotowers.meter.nothing")
-                        : RadioText.tr("message.radiotowers.meter.now_playing", playing)), false);
+                        ? RadioText.tr("command.radiotowers.tuned_station", freq + " MHz", station)
+                        : RadioText.tr("command.radiotowers.tuned_playing", freq + " MHz", station, playing)), false);
                 player.displayClientMessage(RadioText.speaker(RadioText.tr(
                         "message.radiotowers.meter.queue", AudioStreamManager.getQueueSize(freqValue))), false);
                 long listeners = level.getServer().getPlayerList().getPlayers().stream()
