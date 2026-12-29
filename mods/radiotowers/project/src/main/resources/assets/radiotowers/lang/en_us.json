@@ -480,5 +480,11 @@
     "key.radiotowers.open_portable": "Open portable radio",
     "message.radiotowers.hud_position": "Listening card: corner %s of 4",
     "screen.radiotowers.receiver.copied": "Track copied to clipboard",
-    "screen.radiotowers.transmitter.copied": "Track copied to clipboard"
+    "screen.radiotowers.transmitter.copied": "Track copied to clipboard",
+    "screen.radiotowers.directory.sort.distance": "Distance",
+    "screen.radiotowers.directory.sort.name": "Name",
+    "screen.radiotowers.directory.sort.listeners": "Listeners",
+    "screen.radiotowers.directory.sort.frequency": "Frequency",
+    "screen.radiotowers.directory.sort.tooltip": "Click to change list sorting",
+    "screen.radiotowers.directory.tuned": "Listening"
 }

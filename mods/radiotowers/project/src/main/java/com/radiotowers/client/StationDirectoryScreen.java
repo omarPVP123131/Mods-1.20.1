@@ -1,6 +1,7 @@
 package com.radiotowers.client;
 
 import com.radiotowers.network.RadioActionPayload;
+import com.radiotowers.network.StationStatePayload;
 import com.radiotowers.network.StationDirectoryPayload;
 import com.radiotowers.util.RadioText;
 import net.minecraft.client.gui.Font;
@@ -10,6 +11,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -25,6 +28,7 @@ public class StationDirectoryScreen extends RadioScreenBase {
     private final StationRow[] rows = new StationRow[ROWS];
     private String query = "";
     private int offset;
+    private int sortMode;
 
     public StationDirectoryScreen(StationDirectoryPayload payload) {
         super(RadioText.tr(KEY + "title"), 340, 236);
@@ -38,11 +42,18 @@ public class StationDirectoryScreen extends RadioScreenBase {
     protected void init() {
         super.init();
 
-        EditBox search = addRenderableWidget(new EditBox(font, left + 10, top + 28, panelW - 20, 16,
+        EditBox search = addRenderableWidget(new EditBox(font, left + 10, top + 28, panelW - 112, 16,
                 RadioText.tr(KEY + "filter.title")));
         search.setMaxLength(48);
         search.setValue(query);
         search.setHint(RadioText.tr(KEY + "filter.hint"));
+        addRenderableWidget(new RadioButton(left + panelW - 102, top + 28, 92, 16, sortLabel(),
+                RadioButton.Style.NORMAL, b -> {
+                    sortMode = (sortMode + 1) % 4;
+                    b.setMessage(sortLabel());
+                    offset = 0;
+                    refreshRows();
+                })).tip(RadioText.tr(KEY + "sort.tooltip"));
         search.setResponder(val -> {
             query = val;
             offset = 0;
@@ -57,14 +68,38 @@ public class StationDirectoryScreen extends RadioScreenBase {
         refreshRows();
     }
 
+    private Component sortLabel() {
+        String[] modes = {"distance", "name", "listeners", "frequency"};
+        return RadioText.tr(KEY + "sort." + modes[sortMode]);
+    }
+
+    private boolean isTuned(StationDirectoryPayload.Entry e) {
+        StationStatePayload hud = ClientScreenOpener.lastHudState();
+        return hud != null
+                && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 6_000
+                && Math.abs(hud.frequency() - e.frequency()) < 0.05;
+    }
+
     private void refreshRows() {
         String needle = query.trim().toLowerCase(Locale.ROOT);
-        filtered = stations.stream()
+        List<StationDirectoryPayload.Entry> result = new ArrayList<>(stations.stream()
                 .filter(e -> needle.isEmpty()
                         || e.name().toLowerCase(Locale.ROOT).contains(needle)
                         || String.format(Locale.ROOT, "%.1f", e.frequency()).contains(needle)
                         || e.dimensionLabel().toLowerCase(Locale.ROOT).contains(needle))
-                .toList();
+                .toList());
+        switch (sortMode) {
+            case 1 -> result.sort(Comparator.comparing((StationDirectoryPayload.Entry e) -> {
+                String shown = ClientStationAliases.get(e.frequency());
+                return (shown == null || shown.isBlank() ? e.name() : shown).toLowerCase(Locale.ROOT);
+            }).thenComparingDouble(StationDirectoryPayload.Entry::frequency));
+            case 2 -> result.sort(Comparator.comparingInt(StationDirectoryPayload.Entry::listeners)
+                    .reversed().thenComparingInt(StationDirectoryPayload.Entry::distance));
+            case 3 -> result.sort(Comparator.comparingDouble(StationDirectoryPayload.Entry::frequency));
+            default -> {
+            }
+        }
+        filtered = result;
         offset = Math.max(0, Math.min(offset, Math.max(0, filtered.size() - ROWS)));
         for (int i = 0; i < ROWS; i++) {
             int index = offset + i;
@@ -132,10 +167,16 @@ public class StationDirectoryScreen extends RadioScreenBase {
             if (idx >= filtered.size()) return;
             StationDirectoryPayload.Entry e = filtered.get(idx);
             int y = getY() + 6;
-            int freqColor = e.emergency() ? RadioUi.DANGER : (e.dimensional() ? RadioUi.DIMENSIONAL : RadioUi.ACCENT);
+            boolean tuned = isTuned(e);
+            int freqColor = tuned ? RadioUi.GOOD
+                    : e.emergency() ? RadioUi.DANGER
+                    : (e.dimensional() ? RadioUi.DIMENSIONAL : RadioUi.ACCENT);
             RadioUi.text(g, font, String.format(Locale.ROOT, "%.1f", e.frequency()), getX() + 7, y, freqColor);
 
             int textX = getX() + 42;
+            if (tuned) {
+                textX += RadioUi.badge(g, font, textX, getY() + 4, RadioText.str(KEY + "tuned"), 0xFF1D402E, RadioUi.GOOD) + 4;
+            }
             if (e.emergency()) {
                 textX += RadioUi.badge(g, font, textX, getY() + 4, "SOS", 0xFF4A1D24, RadioUi.DANGER) + 4;
             } else if (e.dimensional()) {

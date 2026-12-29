@@ -480,5 +480,11 @@
     "key.radiotowers.open_portable": "Abrir radio portátil",
     "message.radiotowers.hud_position": "Tarjetita: esquina %s de 4",
     "screen.radiotowers.receiver.copied": "Pista copiada al portapapeles",
-    "screen.radiotowers.transmitter.copied": "Pista copiada al portapapeles"
+    "screen.radiotowers.transmitter.copied": "Pista copiada al portapapeles",
+    "screen.radiotowers.directory.sort.distance": "Distancia",
+    "screen.radiotowers.directory.sort.name": "Nombre",
+    "screen.radiotowers.directory.sort.listeners": "Oyentes",
+    "screen.radiotowers.directory.sort.frequency": "Frecuencia",
+    "screen.radiotowers.directory.sort.tooltip": "Clic para cambiar el orden de la lista",
+    "screen.radiotowers.directory.tuned": "Escuchando"
 }

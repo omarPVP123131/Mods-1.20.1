@@ -117,6 +117,31 @@ public final class RadioClientKeybinds {
                 || CuriosCompat.hasCurio(player, item);
     }
 
+    /** Alterna silencio/restaurar volumen sin resintonizar (SET_VOLUME no toca la sintonia).
+     *  Lo usan la tecla M y el clic derecho en la tarjetita del HUD. */
+    public static void toggleMute() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        StationStatePayload hud = ClientScreenOpener.lastHudState();
+        boolean fresh = hud != null
+                && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 6_000;
+        double freq = fresh ? hud.frequency() : 98.5;
+        if (muted) {
+            muted = false;
+            PacketDistributor.sendToServer(new RadioActionPayload(
+                    RadioActionPayload.Action.SET_VOLUME, BlockPos.ZERO, freq, false, lastVolume, ""));
+            mc.player.displayClientMessage(
+                    RadioText.tr("message.radiotowers.unmuted", lastVolume), false);
+        } else {
+            if (fresh && hud.volume() > 0) lastVolume = hud.volume();
+            muted = true;
+            PacketDistributor.sendToServer(new RadioActionPayload(
+                    RadioActionPayload.Action.SET_VOLUME, BlockPos.ZERO, freq, false, 0, ""));
+            mc.player.displayClientMessage(
+                    RadioText.tr("message.radiotowers.muted"), false);
+        }
+    }
+
     @EventBusSubscriber(modid = RadioTowersMod.MOD_ID, value = Dist.CLIENT)
     public static class TickHandler {
         @SubscribeEvent
@@ -161,25 +186,7 @@ public final class RadioClientKeybinds {
                 }
             }
             while (TOGGLE_MUTE.consumeClick()) {
-                // pushed: silence / restore without retuning (SET_VOLUME no toca la sintonia)
-                StationStatePayload hud = ClientScreenOpener.lastHudState();
-                boolean fresh = hud != null
-                        && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 6_000;
-                double freq = fresh ? hud.frequency() : 98.5;
-                if (muted) {
-                    muted = false;
-                    PacketDistributor.sendToServer(new RadioActionPayload(
-                            RadioActionPayload.Action.SET_VOLUME, BlockPos.ZERO, freq, false, lastVolume, ""));
-                    mc.player.displayClientMessage(
-                            RadioText.tr("message.radiotowers.unmuted", lastVolume), false);
-                } else {
-                    if (fresh && hud.volume() > 0) lastVolume = hud.volume();
-                    muted = true;
-                    PacketDistributor.sendToServer(new RadioActionPayload(
-                            RadioActionPayload.Action.SET_VOLUME, BlockPos.ZERO, freq, false, 0, ""));
-                    mc.player.displayClientMessage(
-                            RadioText.tr("message.radiotowers.muted"), false);
-                }
+                toggleMute();
             }
             while (TOGGLE_HUD.consumeClick()) {
                 boolean hidden = ClientStationAliases.setHudHidden(!ClientStationAliases.hudHidden());

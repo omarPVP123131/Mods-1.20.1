@@ -11,6 +11,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import com.radiotowers.network.RadioActionPayload;
+import com.radiotowers.util.RadioText;
 import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
@@ -94,9 +95,9 @@ public final class RadioHud {
             int sh = mc.getWindow().getGuiScaledHeight();
             int panelW = 214;
             int panelH = 34;
-            int hudPos = ClientStationAliases.hudPos();
-            int x = (hudPos == 1 || hudPos == 3) ? 8 : sw - panelW - 8;
-            int y = hudPos >= 2 ? 8 : sh - 70;
+            int[] origin = cardOrigin(sw, sh);
+            int x = origin[0];
+            int y = origin[1];
 
             g.fill(x, y, x + panelW, y + panelH, 0xC010141C);
             g.fill(x, y, x + panelW, y + 1, 0xFFFFB454);
@@ -176,6 +177,41 @@ public final class RadioHud {
             }
         }
 
+        /** Esquina elegida de la tarjetita (ver tecla J): {x, y} de su esquina superior izquierda. */
+        private static int[] cardOrigin(int sw, int sh) {
+            int pos = ClientStationAliases.hudPos();
+            int x = (pos == 1 || pos == 3) ? 8 : sw - 214 - 8;
+            int y = pos >= 2 ? 8 : sh - 70;
+            return new int[]{x, y};
+        }
+
+        /** Clic derecho sobre la tarjetita: silencio/restaurar (como la tecla M).
+         *  Clic central: copia la pista actual al portapapeles. */
+        @SubscribeEvent
+        public static void onMouseClick(InputEvent.MouseButton.Pre event) {
+            if (event.getButton() != 1 && event.getButton() != 2) return;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.screen != null) return;
+            StationStatePayload state = ClientScreenOpener.lastHudState();
+            if (state == null || !state.powered()) return;
+            if (System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() > MAX_STATE_AGE_MS) return;
+            if (ClientStationAliases.hudHidden()) return;
+            int[] origin = cardOrigin(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+            double mx = event.getMouseX();
+            double my = event.getMouseY();
+            if (mx < origin[0] || mx > origin[0] + 214 || my < origin[1] || my > origin[1] + 34) return;
+            if (event.getButton() == 1) {
+                RadioClientKeybinds.toggleMute();
+            } else if (state.current() != null && !state.current().isBlank()) {
+                mc.keyboardHandler.setClipboard(RadioUi.parseTrackLabel(state.current()).title());
+                mc.player.displayClientMessage(
+                        RadioText.tr("screen.radiotowers.receiver.copied"), false);
+            } else {
+                return;
+            }
+            event.setCanceled(true);
+        }
+
         /** Rueda del ratón sobre el chip: ajusta el volumen de escucha (±5). */
         @SubscribeEvent
         public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
@@ -187,9 +223,9 @@ public final class RadioHud {
             if (ClientStationAliases.hudHidden()) return;
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
-            int hudPos = ClientStationAliases.hudPos();
-            int x = (hudPos == 1 || hudPos == 3) ? 8 : sw - 214 - 8;
-            int y = hudPos >= 2 ? 8 : sh - 70;
+            int[] origin = cardOrigin(sw, sh);
+            int x = origin[0];
+            int y = origin[1];
             double mx = event.getMouseX();
             double my = event.getMouseY();
             if (mx < x || mx > x + 214 || my < y || my > y + 34) return;
