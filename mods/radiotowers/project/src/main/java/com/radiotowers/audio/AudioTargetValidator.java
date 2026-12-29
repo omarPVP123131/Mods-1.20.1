@@ -70,6 +70,61 @@ public final class AudioTargetValidator {
                 || lower.endsWith(".youtube.com");
     }
 
+    /**
+     * URL canonica de YouTube para resolver y etiquetar: anade https:// a destinos sin
+     * esquema (youtube.com/..., youtu.be/..., music.youtube.com/...) y reescribe el host
+     * de YouTube Music (music.youtube.com / www.music.youtube.com) a youtube.com: el ID
+     * del video es el mismo y yt-dlp usa su extractor estandar con los player_client
+     * forzados anti-SABR. El resto de destinos se devuelve intacto.
+     */
+    public static String normalizeYouTubeUrl(String input) {
+        if (input == null) return "";
+        String target = input.trim();
+        if (!looksLikeHttpUrl(target) && isBareYouTubeTarget(target)) {
+            target = "https://" + target;
+        }
+        if (!looksLikeHttpUrl(target)) return target;
+        int authStart = target.indexOf("://") + 3;
+        int authEnd = target.length();
+        for (int i = authStart; i < target.length(); i++) {
+            char c = target.charAt(i);
+            if (c == '/' || c == '?' || c == '#') {
+                authEnd = i;
+                break;
+            }
+        }
+        String authority = target.substring(authStart, authEnd);
+        String lower = authority.toLowerCase(Locale.ROOT);
+        int at = lower.lastIndexOf('@');
+        String hostPort = at >= 0 ? authority.substring(at + 1) : authority;
+        int colon = hostPort.indexOf(':');
+        String host = colon >= 0 ? hostPort.substring(0, colon) : hostPort;
+        String suffix = colon >= 0 ? hostPort.substring(colon) : "";
+        String pureHost = host.toLowerCase(Locale.ROOT);
+        while (pureHost.endsWith(".")) pureHost = pureHost.substring(0, pureHost.length() - 1);
+        if (pureHost.equals("music.youtube.com") || pureHost.equals("www.music.youtube.com")) {
+            int hostStart = authStart + (at >= 0 ? at + 1 : 0);
+            return target.substring(0, hostStart) + "youtube.com" + suffix + target.substring(authEnd);
+        }
+        return target;
+    }
+
+    private static boolean isBareYouTubeTarget(String target) {
+        if (target.isEmpty() || target.contains(" ") || target.contains("\\")) return false;
+        int end = target.length();
+        for (int i = 0; i < target.length(); i++) {
+            char c = target.charAt(i);
+            if (c == '/' || c == '?' || c == '#') {
+                end = i;
+                break;
+            }
+        }
+        String host = target.substring(0, end);
+        int colon = host.indexOf(':');
+        if (colon >= 0) host = host.substring(0, colon);
+        return isYouTubeHost(host);
+    }
+
     /** Extensión en minúsculas con punto (".mp3") o "" si el nombre no tiene extensión usable. */
     public static String extensionOf(String name) {
         if (name == null) return "";
@@ -229,6 +284,9 @@ public final class AudioTargetValidator {
             return Validation.ok(true, null);
         }
 
+        if (!looksLikeHttpUrl(target) && isBareYouTubeTarget(target)) {
+            target = "https://" + target;
+        }
         if (looksLikeHttpUrl(target)) {
             URI uri;
             try {

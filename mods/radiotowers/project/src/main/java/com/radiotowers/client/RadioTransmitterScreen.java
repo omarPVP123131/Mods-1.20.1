@@ -31,7 +31,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private enum Tab { SONGS, QUEUE, LINK, RECENTS }
 
     private static final int LIST_ROWS = 5;
-    private static final int SEARCH_ROWS = 4;
+    private static final int SEARCH_ROWS = 3;
     private static final int ROW_STEP = 15;
 
     private final BlockPos pos;
@@ -311,12 +311,12 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         linkWidgets.add(searchLinkButton);
 
         for (int i = 0; i < SEARCH_ROWS; i++) {
-            int rowY = top + 226 + i * 12;
+            int rowY = top + 226 + i * 16;
             final int slot = i;
-            searchPlayButtons[i] = addRenderableWidget(new SearchPlayButton(slot, left + 16, rowY, 292, 12));
-            searchNextButtons[i] = addRenderableWidget(new RadioButton(left + 310, rowY, 18, 12, "»", RadioButton.Style.NORMAL,
+            searchPlayButtons[i] = addRenderableWidget(new SearchPlayButton(slot, left + 16, rowY, 292, 16));
+            searchNextButtons[i] = addRenderableWidget(new RadioButton(left + 310, rowY, 18, 16, "»", RadioButton.Style.NORMAL,
                     b -> nextSearchSlot(slot)).tip(RadioText.tr(KEY + "song.next.tooltip")));
-            searchAddButtons[i] = addRenderableWidget(new RadioButton(left + 330, rowY, 20, 12, "+", RadioButton.Style.CYAN,
+            searchAddButtons[i] = addRenderableWidget(new RadioButton(left + 330, rowY, 20, 16, "+", RadioButton.Style.CYAN,
                     b -> enqueueSearchSlot(slot)).tip(RadioText.tr(KEY + "add.tooltip")));
             linkWidgets.add(searchPlayButtons[i]);
             linkWidgets.add(searchNextButtons[i]);
@@ -689,7 +689,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     }
 
     private static boolean isUrl(String value) {
-        return value.matches("(?i)^(https?://|www\\.|youtu\\.be/|youtube\\.com/).*");
+        return value.matches("(?i)^(https?://|www\\.|youtu\\.be/|music\\.youtube\\.com/|youtube\\.com/).*");
     }
 
     private void playMediaInput() {
@@ -743,6 +743,10 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         this.searchQuery = payload.query() == null ? "" : payload.query();
         this.searchResults = List.copyOf(payload.results());
         this.searchOffset = 0;
+        for (StationSearchPayload.SearchEntry e : searchResults) {
+            String vid = YoutubeThumbCache.videoIdOf(e.url());
+            if (vid != null) YoutubeThumbCache.get(vid);
+        }
         refreshSearchRows();
         showFeedback(RadioText.str(KEY + "search.results_found", searchResults.size()), false);
     }
@@ -984,7 +988,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
                 RadioUi.text(g, font, RadioUi.trim(font,
                                 RadioText.str(KEY + "search.results", searchQuery), 310),
                         left + 16, top + 220, RadioUi.MUTED);
-                RadioUi.scrollbar(g, left + 356, top + 226, SEARCH_ROWS * 12 - 2, searchOffset, SEARCH_ROWS, searchResults.size());
+                RadioUi.scrollbar(g, left + 356, top + 226, SEARCH_ROWS * 16 - 2, searchOffset, SEARCH_ROWS, searchResults.size());
             }
         }
 
@@ -1087,11 +1091,19 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             StationSearchPayload.SearchEntry entry = searchResults.get(idx);
             String duration = entry.durationSeconds() >= 0
                     ? CassetteTapeItem.formatDuration(entry.durationSeconds()) : "";
-            int reserved = duration.isEmpty() ? 52 : 52 + font.width(duration) + 6;
+            String videoId = YoutubeThumbCache.videoIdOf(entry.url());
+            net.minecraft.resources.ResourceLocation thumb = videoId == null ? null : YoutubeThumbCache.get(videoId);
+            if (thumb != null) {
+                g.blit(thumb, getX() + 1, getY() + 1, 25, 14, 0.0f, 0.0f, 320, 180, 320, 180);
+            } else {
+                g.fill(getX() + 1, getY() + 1, getX() + 26, getY() + 15, RadioUi.SURFACE_ALT);
+                g.renderOutline(getX() + 1, getY() + 1, 25, 14, RadioUi.LINE);
+            }
+            int reserved = duration.isEmpty() ? 18 : font.width(duration) + 24;
             String title = entry.title() == null || entry.title().isBlank() ? entry.url() : entry.title();
-            RadioUi.text(g, font, RadioUi.trim(font, title, Math.max(20, width - reserved)), getX() + 2, getY() + 2, color);
+            RadioUi.text(g, font, RadioUi.trim(font, title, Math.max(20, width - 29 - reserved)), getX() + 29, getY() + 4, color);
             if (!duration.isEmpty()) {
-                RadioUi.textRight(g, font, duration, getX() + width - 4, getY() + 2, RadioUi.MUTED);
+                RadioUi.textRight(g, font, duration, getX() + width - 4, getY() + 4, RadioUi.MUTED);
             }
         }
     }

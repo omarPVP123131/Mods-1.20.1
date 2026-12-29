@@ -1115,6 +1115,7 @@ public final class AudioStreamManager {
 
     private static YoutubeMedia resolveYoutubeMedia(String url, ActiveStream stream, String ytDlpExecutable)
             throws IOException, InterruptedException {
+        url = AudioTargetValidator.normalizeYouTubeUrl(url);
         Optional<YoutubeResolveCache.CachedMedia> cached = MEDIA_CACHE.media(url);
         if (cached.isPresent()) {
             YoutubeResolveCache.CachedMedia hit = cached.get();
@@ -1350,7 +1351,7 @@ public final class AudioStreamManager {
     /** Origen legible para casetes: "youtube", "link", "search" o "local". */
     public static String sourceOf(String target) {
         if (target == null) return "local";
-        String clean = target.trim();
+        String clean = AudioTargetValidator.normalizeYouTubeUrl(target.trim());
         if (AudioTargetValidator.isSearchTarget(clean)) return "search";
         if (AudioTargetValidator.looksLikeHttpUrl(clean)) {
             try {
