@@ -39,6 +39,27 @@ public final class ClientStationAliases {
         return hidden;
     }
 
+    private static final String HUD_POS_KEY = "__hud_pos";
+
+    /** Esquina de la tarjetita: 0 inferior derecha (defecto), 1 inferior izquierda, 2 superior derecha, 3 superior izquierda. */
+    public static int hudPos() {
+        try {
+            return Math.floorMod(Integer.parseInt(load().getOrDefault(HUD_POS_KEY, "0")), 4);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    public static int cycleHudPos() {
+        int next = (hudPos() + 1) % 4;
+        Map<String, String> map = load();
+        synchronized (ClientStationAliases.class) {
+            map.put(HUD_POS_KEY, Integer.toString(next));
+        }
+        save(map);
+        return next;
+    }
+
     private static synchronized Map<String, String> load() {
         if (aliases != null) return aliases;
         aliases = new LinkedHashMap<>();

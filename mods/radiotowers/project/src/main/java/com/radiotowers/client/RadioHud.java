@@ -94,8 +94,9 @@ public final class RadioHud {
             int sh = mc.getWindow().getGuiScaledHeight();
             int panelW = 214;
             int panelH = 34;
-            int x = sw - panelW - 8;
-            int y = sh - 70;
+            int hudPos = ClientStationAliases.hudPos();
+            int x = (hudPos == 1 || hudPos == 3) ? 8 : sw - panelW - 8;
+            int y = hudPos >= 2 ? 8 : sh - 70;
 
             g.fill(x, y, x + panelW, y + panelH, 0xC010141C);
             g.fill(x, y, x + panelW, y + 1, 0xFFFFB454);
@@ -186,8 +187,9 @@ public final class RadioHud {
             if (ClientStationAliases.hudHidden()) return;
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
-            int x = sw - 214 - 8;
-            int y = sh - 70;
+            int hudPos = ClientStationAliases.hudPos();
+            int x = (hudPos == 1 || hudPos == 3) ? 8 : sw - 214 - 8;
+            int y = hudPos >= 2 ? 8 : sh - 70;
             double mx = event.getMouseX();
             double my = event.getMouseY();
             if (mx < x || mx > x + 214 || my < y || my > y + 34) return;

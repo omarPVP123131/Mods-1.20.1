@@ -56,6 +56,20 @@ public final class RadioClientKeybinds {
             "key.categories.radiotowers"
     );
 
+    public static final KeyMapping MOVE_HUD = new KeyMapping(
+            "key.radiotowers.move_hud",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_J,
+            "key.categories.radiotowers"
+    );
+
+    public static final KeyMapping OPEN_PORTABLE_RADIO = new KeyMapping(
+            "key.radiotowers.open_portable",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_O,
+            "key.categories.radiotowers"
+    );
+
     private static int lastVolume = 100;
     private static boolean muted;
 
@@ -93,6 +107,8 @@ public final class RadioClientKeybinds {
         event.register(OPEN_REMOTE);
         event.register(TOGGLE_MUTE);
         event.register(TOGGLE_HUD);
+        event.register(MOVE_HUD);
+        event.register(OPEN_PORTABLE_RADIO);
     }
 
     static boolean carries(Player player, Item item) {
@@ -170,6 +186,19 @@ public final class RadioClientKeybinds {
                 mc.player.displayClientMessage(RadioText.tr(hidden
                         ? "message.radiotowers.hud_hidden"
                         : "message.radiotowers.hud_shown"), false);
+            }
+            while (MOVE_HUD.consumeClick()) {
+                int corner = ClientStationAliases.cycleHudPos();
+                mc.player.displayClientMessage(
+                        RadioText.tr("message.radiotowers.hud_position", corner + 1), false);
+            }
+            while (OPEN_PORTABLE_RADIO.consumeClick()) {
+                if (carries(mc.player, ModItems.PORTABLE_RADIO.get())
+                        || carries(mc.player, ModItems.DIMENSIONAL_SYNTHESIZER.get())) {
+                    PacketDistributor.sendToServer(new RadioActionPayload(
+                            RadioActionPayload.Action.OPEN_PORTABLE, BlockPos.ZERO, 98.5, true, 100, ""
+                    ));
+                }
             }
         }
     }

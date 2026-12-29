@@ -4,6 +4,7 @@ import com.radiotowers.network.OpenRadioScreenPayload;
 import com.radiotowers.network.RadioActionPayload;
 import com.radiotowers.network.StationStatePayload;
 import com.radiotowers.util.RadioText;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.core.BlockPos;
@@ -180,6 +181,20 @@ public class RadioReceiverScreen extends RadioScreenBase {
 
     private void send(RadioActionPayload.Action action) {
         PacketDistributor.sendToServer(new RadioActionPayload(action, pos, frequency, powered, volume, ""));
+    }
+
+    /** Clic en la zona de la pista actual: copia el titulo al portapapeles. */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && powered && streamLabel != null && !streamLabel.isBlank()
+                && mouseX >= left + 40 && mouseX <= left + 276
+                && mouseY >= top + 121 && mouseY <= top + 137) {
+            RadioUi.TrackTag tag = RadioUi.parseTrackLabel(streamLabel);
+            Minecraft.getInstance().keyboardHandler.setClipboard(tag.title());
+            showFeedback(RadioText.tr(KEY + "copied"), false);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override

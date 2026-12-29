@@ -387,6 +387,38 @@ public final class ModNetworking {
                 case OPEN_REMOTE_CONSOLE -> {
                     RemoteControlItem.openFirstLinkedConsole(player);
                 }
+                case OPEN_PORTABLE -> {
+                    var openMode = Reception.hasSynthesizer(player)
+                            ? OpenRadioScreenPayload.Mode.DIMENSIONAL
+                            : OpenRadioScreenPayload.Mode.PORTABLE;
+                    Optional<Double> currentFreq = RadioNetworkManager.getPlayerFrequency(player.getUUID());
+                    double openFreq = currentFreq.orElse(98.5);
+                    boolean openPowered = currentFreq.isPresent();
+                    int openVol = RadioNetworkManager.getPlayerVolume(player.getUUID());
+                    Optional<Reception.Signal> openSig = Reception.find(
+                            player, player.level().dimension(), player.blockPosition(), openFreq);
+                    PacketDistributor.sendToPlayer(player, new OpenRadioScreenPayload(
+                            openMode,
+                            BlockPos.ZERO,
+                            openFreq,
+                            openPowered,
+                            openSig.map(s -> s.node().antennaHeight()).orElse(0),
+                            openSig.map(s -> s.node().hasTip()).orElse(false),
+                            openSig.map(s -> s.node().range()).orElse(0.0),
+                            openSig.map(s -> s.quality()).orElse(0.0),
+                            openVol,
+                            0,
+                            0,
+                            AudioStreamManager.getQueueSize(openFreq),
+                            openSig.map(s -> s.distance()).orElse(0),
+                            openSig.map(s -> s.node().isRepeater()).orElse(false),
+                            openSig.map(s -> s.node().stationName())
+                                    .orElseGet(() -> RadioText.str("message.radiotowers.status.no_signal")),
+                            AudioStreamManager.getActiveLabel(openFreq),
+                            List.of()
+                    ));
+                    trackAndPushScreen(player, openMode, BlockPos.ZERO);
+                }
                 case UPDATE_TRANSMITTER -> {
                     Optional<RadioTransmitterBlockEntity> txOpt = resolveControllableTransmitter(player, payload.pos());
                     if (txOpt.isPresent()) {

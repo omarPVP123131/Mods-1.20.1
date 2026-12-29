@@ -50,7 +50,8 @@ public record RadioActionPayload(
         DENY_REQUEST,
         SUBMIT_REQUEST,
         OPEN_REQUEST_TICKET,
-        SET_VOLUME;
+        SET_VOLUME,
+        OPEN_PORTABLE;
 
         public static final StreamCodec<ByteBuf, Action> STREAM_CODEC =
                 ByteBufCodecs.VAR_INT.map(i -> Action.values()[Math.max(0, Math.min(Action.values().length - 1, i))], Enum::ordinal);
