@@ -19,6 +19,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -49,14 +50,47 @@ public final class RadioCommands {
         return String.format(Locale.ROOT, "%.1f MHz", freq);
     }
 
+    /** Frecuencia visible con estilo; al hacer clic copia el numero listo para /radio tune. */
+    private static Component freqCopy(double freq) {
+        String plain = String.format(Locale.ROOT, "%.1f", freq);
+        return Component.literal(freqText(freq)).withStyle(s -> s
+                .withClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, plain))
+                .withColor(ChatFormatting.YELLOW));
+    }
+
     private static Component radio(String key, Object... args) {
         return RadioText.radio(key, args);
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("radio")
+                .then(Commands.literal("help")
+                        .executes(ctx -> {
+                            var src = ctx.getSource();
+                            src.sendSuccess(() -> radio("command.radiotowers.help.header"), false);
+                            src.sendSuccess(() -> radio("command.radiotowers.help.player"), false);
+                            for (String cmd : List.of("tune", "vol", "off", "status", "nowplaying", "list", "record", "recordnow", "help")) {
+                                src.sendSuccess(() -> radio("command.radiotowers.help." + cmd), false);
+                            }
+                            if (src.hasPermission(2)) {
+                                src.sendSuccess(() -> radio("command.radiotowers.help.op"), false);
+                                for (String cmd : List.of("play", "stream", "queue", "skip", "pause", "resume", "rewind", "forward", "clearqueue", "playlist", "tools", "requests", "recordfile", "emergency", "stop")) {
+                                    src.sendSuccess(() -> radio("command.radiotowers.help." + cmd), false);
+                                }
+                            }
+                            return 1;
+                        }))
                 .then(Commands.literal("tune")
                         .then(Commands.argument("frequency", DoubleArgumentType.doubleArg(88.0, 108.0))
+                                .suggests((sctx, builder) -> {
+                                    var seen = new java.util.LinkedHashSet<String>();
+                                    String prefix = builder.getRemaining();
+                                    for (var node : RadioNetworkManager.getActiveTransmitters()) {
+                                        String f2 = String.format(Locale.ROOT, "%.1f", node.frequency());
+                                        if (f2.startsWith(prefix) && seen.add(f2)) builder.suggest(f2);
+                                    }
+                                    return CompletableFuture.completedFuture(builder.build());
+                                })
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     double freq = RadioNetworkManager.normalizeFreq(DoubleArgumentType.getDouble(ctx, "frequency"));
@@ -67,10 +101,10 @@ public final class RadioCommands {
                                         String station = signal.get().node().stationName();
                                         String playing = AudioStreamManager.getActiveLabel(freq);
                                         ctx.getSource().sendSuccess(() -> playing.isEmpty()
-                                                ? radio("command.radiotowers.tuned_station", freqText(freq), station)
-                                                : radio("command.radiotowers.tuned_playing", freqText(freq), station, playing), false);
+                                                ? radio("command.radiotowers.tuned_station", freqCopy(freq), station)
+                                                : radio("command.radiotowers.tuned_playing", freqCopy(freq), station, playing), false);
                                     } else {
-                                        ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned", freqText(freq)), false);
+                                        ctx.getSource().sendSuccess(() -> radio("command.radiotowers.tuned", freqCopy(freq)), false);
                                     }
                                     return 1;
                                 })))
@@ -100,12 +134,17 @@ public final class RadioCommands {
                                 return 1;
                             }
                             ctx.getSource().sendSuccess(() -> radio("command.radiotowers.status.header", nodes.size()), false);
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
                             for (RadioNetworkManager.TransmitterNode node : nodes) {
                                 Component kind = (node.isRepeater()
                                         ? Component.translatable("command.radiotowers.kind.repeater").withStyle(ChatFormatting.AQUA)
                                         : Component.translatable("command.radiotowers.kind.tower").withStyle(ChatFormatting.GREEN));
-                                Component line = RadioText.tr("command.radiotowers.status.node",
-                                        kind, freqText(node.frequency()), node.stationName(), (int) node.range());
+                                var line = RadioText.tr("command.radiotowers.status.node",
+                                        kind, freqCopy(node.frequency()), node.stationName(), (int) node.range());
+                                double dist = node.distanceTo(player.level().dimension(), player.blockPosition());
+                                if (Double.isFinite(dist)) {
+                                    line.append(RadioText.tr("command.radiotowers.status.distance", (int) Math.round(dist)));
+                                }
                                 ctx.getSource().sendSuccess(() -> line, false);
                             }
                             return nodes.size();

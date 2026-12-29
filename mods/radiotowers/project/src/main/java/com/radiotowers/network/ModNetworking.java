@@ -95,6 +95,15 @@ public final class ModNetworking {
         }
     }
 
+    private static int countListeners(ServerPlayer viewer, double freq) {
+        if (viewer.getServer() == null) return 0;
+        long n = viewer.getServer().getPlayerList().getPlayers().stream()
+                .filter(p -> RadioNetworkManager.getPlayerFrequency(p.getUUID())
+                        .map(f2 -> Math.abs(f2 - freq) < 0.05).orElse(false))
+                .count();
+        return (int) n;
+    }
+
     private static void sendHudState(ServerPlayer player, double freq) {
         var sigOpt = Reception.find(player, player.level().dimension(), player.blockPosition(), freq);
         StationStatePayload.Link link = sigOpt.map(sig -> {
@@ -124,7 +133,8 @@ public final class ModNetworking {
                 AudioStreamManager.isShuffle(freq),
                 sigOpt.isPresent() ? AudioStreamManager.getPendingRequestLabels(freq) : List.of(),
                 RadioNetworkManager.getPlayerVolume(player.getUUID()),
-                sigOpt.isPresent() ? recentLabels(player, freq) : List.of()
+                sigOpt.isPresent() ? recentLabels(player, freq) : List.of(),
+                countListeners(player, freq)
         ));
     }
 
@@ -207,7 +217,8 @@ public final class ModNetworking {
                     AudioStreamManager.isShuffle(freq),
                     AudioStreamManager.getPendingRequestLabels(freq),
                     100,
-                    recentLabels(player, freq)
+                    recentLabels(player, freq),
+                    countListeners(player, freq)
             ));
             return;
         }
@@ -257,7 +268,8 @@ public final class ModNetworking {
                 AudioStreamManager.isShuffle(freq),
                 sigOpt.isPresent() ? AudioStreamManager.getPendingRequestLabels(freq) : List.of(),
                 RadioNetworkManager.getPlayerVolume(player.getUUID()),
-                sigOpt.isPresent() ? recentLabels(player, freq) : List.of()
+                sigOpt.isPresent() ? recentLabels(player, freq) : List.of(),
+                countListeners(player, freq)
         ));
     }
 
@@ -370,6 +382,11 @@ public final class ModNetworking {
                         RadioVoicechatPlugin.refreshRouting(player.getServer());
                         pushState(player);
                     }
+                }
+                case SET_VOLUME -> {
+                    if (payload.volume() >= 0) RadioNetworkManager.setPlayerVolume(player.getUUID(), payload.volume());
+                    RadioVoicechatPlugin.refreshRouting(player.getServer());
+                    pushState(player);
                 }
                 case UPDATE_PORTABLE -> {
                     if (payload.volume() >= 0) RadioNetworkManager.setPlayerVolume(player.getUUID(), payload.volume());

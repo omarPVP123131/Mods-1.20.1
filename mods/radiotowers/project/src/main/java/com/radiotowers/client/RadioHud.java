@@ -34,7 +34,7 @@ public final class RadioHud {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.screen != null) return;
             StationStatePayload state = ClientScreenOpener.lastHudState();
-            if (state == null || state.current() == null || state.current().isBlank()) return;
+            if (state == null) return;
             if (System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() > MAX_STATE_AGE_MS) return;
 
             GuiGraphics g = event.getGuiGraphics();
@@ -77,7 +77,9 @@ public final class RadioHud {
             boolean showVolume = state.volume() < 100 || now - lastVolumeAdjustMs < 2_000;
             String volText = state.volume() + "%";
             int rightReserve = 30 + (showVolume ? font.width(volText) + 6 : 0);
-            String current = RadioUi.trim(font, state.current(),
+            String currentSrc = state.current() != null && !state.current().isBlank()
+                    ? state.current() : state.stationName();
+            String current = RadioUi.trim(font, currentSrc == null ? "" : currentSrc,
                     Math.max(20, x + panelW - rightReserve - titleX));
             g.drawString(font, current, titleX, y + 6, 0xFFE8EEF4);
 
@@ -95,7 +97,8 @@ public final class RadioHud {
                             + " / " + CassetteTapeItem.formatDuration(state.durationSeconds())
                     : "";
             StringBuilder sub = new StringBuilder();
-            if (state.stationName() != null && !state.stationName().isBlank()) sub.append(state.stationName());
+            if (state.current() != null && !state.current().isBlank()
+                    && state.stationName() != null && !state.stationName().isBlank()) sub.append(state.stationName());
             if (state.queue() != null && !state.queue().isEmpty()) {
                 if (sub.length() > 0) sub.append("  ");
                 sub.append("+").append(state.queue().size());
@@ -126,7 +129,6 @@ public final class RadioHud {
             if (mc.player == null || mc.screen != null) return;
             StationStatePayload state = ClientScreenOpener.lastHudState();
             if (state == null || !state.powered()) return;
-            if (state.current() == null || state.current().isBlank()) return;
             if (System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() > MAX_STATE_AGE_MS) return;
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
@@ -143,6 +145,7 @@ public final class RadioHud {
                     RadioActionPayload.Action.UPDATE_PORTABLE, BlockPos.ZERO,
                     state.frequency(), state.powered(), volume, ""));
             lastVolumeAdjustMs = System.currentTimeMillis();
+            RadioClientKeybinds.noteVolume(volume);
             event.setCanceled(true);
         }
     }

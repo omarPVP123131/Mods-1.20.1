@@ -40,6 +40,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
     private int antennaHeight;
     private boolean hasTip;
     private double range;
+    private int listeners;
     private int energyPercent;
     private String stationName;
     private String sentName;
@@ -394,6 +395,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         this.antennaHeight = state.antennaHeight();
         this.hasTip = state.hasTip();
         this.range = state.range();
+        this.listeners = state.listeners();
         this.loopMode = state.loopMode();
         this.hasHistory = state.hasHistory();
         this.remote = state.remote();
@@ -874,6 +876,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         int energyColor = energyPercent > 50 ? RadioUi.GOOD : energyPercent > 15 ? RadioUi.ACCENT : RadioUi.DANGER;
         RadioUi.progressBar(g, left + 229, top + 63, 95, 8, energyPercent / 100.0, energyColor);
         RadioUi.textRight(g, font, energyPercent + "%", left + 357, top + 63, energyColor);
+        RadioUi.text(g, font, RadioText.str(KEY + "listeners", listeners), left + 229, top + 39, RadioUi.MUTED);
 
         // Tarjeta de reproducción actual
         RadioUi.card(g, left + 10, top + 82, 352, 42,

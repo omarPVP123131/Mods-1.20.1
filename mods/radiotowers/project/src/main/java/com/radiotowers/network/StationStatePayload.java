@@ -33,7 +33,8 @@ public record StationStatePayload(
         boolean shuffle,
         List<String> requests,
         int volume,
-        List<String> recent
+        List<String> recent,
+        int listeners
 ) implements CustomPacketPayload {
 
     public enum Link { NONE, TOWER, REPEATER, DIMENSIONAL }
@@ -72,6 +73,7 @@ public record StationStatePayload(
                 ByteBufCodecs.VAR_INT.encode(buf, p.volume);
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(MAX_RECENT))
                         .encode(buf, p.recent == null ? List.of() : p.recent);
+                ByteBufCodecs.VAR_INT.encode(buf, p.listeners);
             },
             buf -> new StationStatePayload(
                     ByteBufCodecs.DOUBLE.decode(buf),
@@ -96,7 +98,8 @@ public record StationStatePayload(
                     ByteBufCodecs.BOOL.decode(buf),
                     ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(MAX_REQUESTS)).decode(buf),
                     ByteBufCodecs.VAR_INT.decode(buf),
-                    ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(MAX_RECENT)).decode(buf)
+                    ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(MAX_RECENT)).decode(buf),
+                    ByteBufCodecs.VAR_INT.decode(buf)
             ));
 
     @Override

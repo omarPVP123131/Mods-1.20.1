@@ -3,6 +3,8 @@ package com.radiotowers.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.radiotowers.RadioTowersMod;
 import com.radiotowers.network.RadioActionPayload;
+import com.radiotowers.network.StationStatePayload;
+import com.radiotowers.util.RadioText;
 import com.radiotowers.registry.ModItems;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -40,6 +42,26 @@ public final class RadioClientKeybinds {
             "key.categories.radiotowers"
     );
 
+    public static final KeyMapping TOGGLE_MUTE = new KeyMapping(
+            "key.radiotowers.toggle_mute",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_M,
+            "key.categories.radiotowers"
+    );
+
+    private static int lastVolume = 100;
+    private static boolean muted;
+
+    /** La rueda del HUD y el propio mute mantienen el ultimo volumen conocido (>0). */
+    public static void noteVolume(int volume) {
+        if (volume > 0) {
+            lastVolume = volume;
+            muted = false;
+        } else if (!muted) {
+            muted = true;
+        }
+    }
+
     private RadioClientKeybinds() {}
 
     @SubscribeEvent
@@ -47,6 +69,7 @@ public final class RadioClientKeybinds {
         event.register(OPEN_RADAR);
         event.register(OPEN_REQUEST);
         event.register(OPEN_REMOTE);
+        event.register(TOGGLE_MUTE);
     }
 
     private static boolean carries(Player player, Item item) {
@@ -82,6 +105,27 @@ public final class RadioClientKeybinds {
                     PacketDistributor.sendToServer(new RadioActionPayload(
                             RadioActionPayload.Action.OPEN_REQUEST_TICKET, BlockPos.ZERO, 98.5, true, 100, ""
                     ));
+                }
+            }
+            while (TOGGLE_MUTE.consumeClick()) {
+                // pushed: silence / restore without retuning (SET_VOLUME no toca la sintonia)
+                StationStatePayload hud = ClientScreenOpener.lastHudState();
+                boolean fresh = hud != null
+                        && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 6_000;
+                double freq = fresh ? hud.frequency() : 98.5;
+                if (muted) {
+                    muted = false;
+                    PacketDistributor.sendToServer(new RadioActionPayload(
+                            RadioActionPayload.Action.SET_VOLUME, BlockPos.ZERO, freq, false, lastVolume, ""));
+                    mc.player.displayClientMessage(
+                            RadioText.tr("message.radiotowers.unmuted", lastVolume), false);
+                } else {
+                    if (fresh && hud.volume() > 0) lastVolume = hud.volume();
+                    muted = true;
+                    PacketDistributor.sendToServer(new RadioActionPayload(
+                            RadioActionPayload.Action.SET_VOLUME, BlockPos.ZERO, freq, false, 0, ""));
+                    mc.player.displayClientMessage(
+                            RadioText.tr("message.radiotowers.muted"), false);
                 }
             }
         }

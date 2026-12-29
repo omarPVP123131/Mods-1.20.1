@@ -35,7 +35,8 @@ class StationPayloadsTest {
                 true,
                 List.of("Steve: cancion.mp3"),
                 80,
-                List.of("cancion.mp3\u0001Canción")
+                List.of("cancion.mp3\u0001Canción"),
+                3
         );
 
         StationDirectoryPayload directory = new StationDirectoryPayload(
