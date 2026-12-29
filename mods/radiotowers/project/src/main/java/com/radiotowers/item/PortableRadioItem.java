@@ -26,7 +26,6 @@ public class PortableRadioItem extends Item {
         super(properties);
     }
 
-    @Override
     /** Mayus+clic derecho: sintoniza la emisora activa mas cercana (sin comandos).
      *  Con el sintetizador (dimensional=true) tambien valen las de otras dimensiones. */
     static void seekNearest(ServerPlayer player, boolean dimensional) {
@@ -59,6 +58,7 @@ public class PortableRadioItem extends Item {
                 : RadioText.tr("command.radiotowers.tuned_playing", freqText, best.stationName(), playing), false);
     }
 
+    @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
