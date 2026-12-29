@@ -746,6 +746,7 @@ public final class AudioStreamManager {
             advanceQueue = stream.running.get();
         } catch (IOException e) {
             if (stream.running.get()) {
+                if (track.isYouTube()) MEDIA_CACHE.evictMedia(track.target());
                 RadioTowersMod.LOGGER.error("Error de audio ({}): {}", track.label(), e.getMessage());
                 LAST_ERROR.put(RadioNetworkManager.normalizeFreq(stream.frequency), truncateError(e.getMessage()));
                 advanceQueue = true;
@@ -1101,7 +1102,8 @@ public final class AudioStreamManager {
             return new YoutubeMedia(hit.title(), hit.url(), hit.httpHeaders(), hit.durationSeconds(), hit.uploader());
         }
         List<String> command = new ArrayList<>(List.of(ytDlpExecutable, "--no-warnings", "--no-playlist",
-                "--skip-download", "-f", "bestaudio/best", "--retries", "3", "--dump-single-json"));
+                "--skip-download", "-f", "bestaudio/best", "--retries", "3", "--dump-single-json",
+                "--extractor-args", "youtube:player_client=web,android,ios"));
         applyYtDlpOptions(command);
         command.add("--");
         command.add(url);

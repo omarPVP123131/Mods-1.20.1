@@ -37,6 +37,10 @@ final class YoutubeResolveCache {
         put(media, key, value);
     }
 
+    void evictMedia(String key) {
+        if (key != null) media.remove(key);
+    }
+
     Optional<List<YtDlpJsonParser.Entry>> entries(String key) {
         return get(playlists, key);
     }
