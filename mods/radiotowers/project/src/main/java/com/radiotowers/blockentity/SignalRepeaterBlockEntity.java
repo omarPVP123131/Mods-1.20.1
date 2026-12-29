@@ -20,6 +20,7 @@ public class SignalRepeaterBlockEntity extends BlockEntity {
     private int antennaHeight = 0;
     private boolean hasTip = false;
     private int tickCounter = 0;
+    private String lastSyncSignature = "";
 
     public SignalRepeaterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SIGNAL_REPEATER.get(), pos, state);
@@ -45,11 +46,13 @@ public class SignalRepeaterBlockEntity extends BlockEntity {
             else if (above.is(ModBlocks.ANTENNA_TIP.get())) { tip = true; break; }
             else break;
         }
+        boolean antennaChanged = h != this.antennaHeight || tip != this.hasTip;
         this.antennaHeight = h;
         this.hasTip = tip;
 
         Optional<RadioNetworkManager.TransmitterNode> parent =
                 RadioNetworkManager.findParentNode(this.level.dimension(), this.worldPosition, this.frequency, this.worldPosition);
+        boolean wasLinked = this.linked;
         this.linked = parent.isPresent();
 
         BlockState state = getBlockState();
@@ -57,16 +60,21 @@ public class SignalRepeaterBlockEntity extends BlockEntity {
             this.level.setBlock(this.worldPosition, state.setValue(SignalRepeaterBlock.ACTIVE, this.linked), 3);
         }
 
-        if (this.linked) {
-            String stationName = parent.get().stationName();
-            RadioNetworkManager.registerOrUpdateTransmitter(
-                    this.level.dimension(), this.worldPosition, this.frequency,
-                    getRange(), this.antennaHeight, this.hasTip, stationName, true, null
-            );
-        } else {
-            RadioNetworkManager.removeTransmitter(this.level.dimension(), this.worldPosition);
+        String stationName = parent.map(RadioNetworkManager.TransmitterNode::stationName).orElse("");
+        String signature = this.linked + "|" + this.frequency + "|" + this.antennaHeight + "|" + this.hasTip
+                + "|" + stationName + "|" + parent.map(node -> node.pos().asLong()).orElse(0L);
+        if (!signature.equals(lastSyncSignature)) {
+            lastSyncSignature = signature;
+            if (this.linked) {
+                RadioNetworkManager.registerOrUpdateTransmitter(
+                        this.level.dimension(), this.worldPosition, this.frequency,
+                        getRange(), this.antennaHeight, this.hasTip, stationName, true, null
+                );
+            } else {
+                RadioNetworkManager.removeTransmitter(this.level.dimension(), this.worldPosition);
+            }
         }
-        setChanged();
+        if (antennaChanged || wasLinked != this.linked) setChanged();
     }
 
     public double getRange() {
@@ -88,6 +96,7 @@ public class SignalRepeaterBlockEntity extends BlockEntity {
     }
 
     public void unregister() {
+        lastSyncSignature = "";
         if (this.level != null && !this.level.isClientSide) {
             RadioNetworkManager.removeTransmitter(this.level.dimension(), this.worldPosition);
         }
