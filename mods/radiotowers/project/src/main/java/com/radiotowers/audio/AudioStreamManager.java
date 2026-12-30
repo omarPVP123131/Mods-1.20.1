@@ -1126,12 +1126,18 @@ public final class AudioStreamManager {
         // reintenta con otro orden de clientes antes de rendirse.
         boolean sawSabr = false;
         String lastFailure = "";
-        String[] clientOrders = {"web,android,ios", "ios,android,web"};
+        // null = sin forzar player_client (negociacion por defecto del yt-dlp actual,
+        // que hoy resuelve casos donde forzar clientes devuelve cero formatos);
+        // el resto fuerza clientes historicos anti-SABR y alternativas sin PO.
+        String[] clientOrders = {null, "web,android,ios", "ios,android,web", "mweb,tv,web_safari"};
         for (int attempt = 0; attempt < clientOrders.length; attempt++) {
             String clients = clientOrders[attempt];
             List<String> command = new ArrayList<>(List.of(ytDlpExecutable, "--no-warnings", "--no-playlist",
-                    "--skip-download", "-f", "bestaudio/best", "--retries", "3", "--dump-single-json",
-                    "--extractor-args", "youtube:player_client=" + clients));
+                    "--skip-download", "-f", "bestaudio/best", "--retries", "3", "--dump-single-json"));
+            if (clients != null) {
+                command.add("--extractor-args");
+                command.add("youtube:player_client=" + clients);
+            }
             applyYtDlpOptions(command);
             command.add("--");
             command.add(url);
