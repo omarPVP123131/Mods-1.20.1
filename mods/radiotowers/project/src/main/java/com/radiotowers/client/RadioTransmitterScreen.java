@@ -183,11 +183,11 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         stationInput.setResponder(value -> stationName = value);
 
         // Tarjeta "Sonando ahora" + controles de transporte
-        loopButton = addRenderableWidget(new RadioButton(left + 234, top + 106, 62, 13, "", RadioButton.Style.GHOST,
+        loopButton = addRenderableWidget(new RadioButton(left + 206, top + 106, 76, 13, "", RadioButton.Style.GHOST,
                 b -> send(RadioActionPayload.Action.CYCLE_LOOP, ""))
                 .tip(RadioText.tr(KEY + "loop.tooltip")));
 
-        shuffleButton = addRenderableWidget(new RadioButton(left + 300, top + 106, 62, 13, "", RadioButton.Style.GHOST,
+        shuffleButton = addRenderableWidget(new RadioButton(left + 286, top + 106, 76, 13, "", RadioButton.Style.GHOST,
                 b -> send(RadioActionPayload.Action.TOGGLE_SHUFFLE, ""))
                 .tip(RadioText.tr(KEY + "shuffle.tooltip")));
 
@@ -221,7 +221,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
                 b -> switchTab(Tab.RECENTS)));
 
         // Pestaña Canciones (biblioteca local completa)
-        songSearchInput = addRenderableWidget(new EditBox(font, left + 14, top + 176, 150, 16, RadioText.tr(KEY + "search.title")));
+        songSearchInput = addRenderableWidget(new EditBox(font, left + 14, top + 176, 130, 16, RadioText.tr(KEY + "search.title")));
         songSearchInput.setMaxLength(64);
         songSearchInput.setValue(songQuery);
         songSearchInput.setHint(RadioText.tr(KEY + "search.hint"));
@@ -232,16 +232,16 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         });
         songWidgets.add(songSearchInput);
 
-        folderButton = addRenderableWidget(new RadioButton(left + 168, top + 176, 60, 16, "", RadioButton.Style.NORMAL,
+        folderButton = addRenderableWidget(new RadioButton(left + 148, top + 176, 52, 16, "", RadioButton.Style.NORMAL,
                 b -> cycleFolder()).tip(RadioText.tr(KEY + "folder.tooltip", folderLabel())));
         songWidgets.add(folderButton);
 
-        enqueueAllButton = addRenderableWidget(new RadioButton(left + 232, top + 176, 62, 16, RadioText.tr(KEY + "enqueue_all"), RadioButton.Style.CYAN,
+        enqueueAllButton = addRenderableWidget(new RadioButton(left + 204, top + 176, 84, 16, RadioText.tr(KEY + "enqueue_all"), RadioButton.Style.CYAN,
                 b -> send(RadioActionPayload.Action.ENQUEUE_ALL_LOCAL, enqueueAllFilter()))
                 .tip(RadioText.tr(KEY + "enqueue_all.tooltip")));
         songWidgets.add(enqueueAllButton);
 
-        refreshButton = addRenderableWidget(new RadioButton(left + 298, top + 176, 58, 16, RadioText.tr(KEY + "refresh"), RadioButton.Style.NORMAL,
+        refreshButton = addRenderableWidget(new RadioButton(left + 292, top + 176, 66, 16, RadioText.tr(KEY + "refresh"), RadioButton.Style.NORMAL,
                 b -> send(RadioActionPayload.Action.REFRESH_LOCAL_AUDIO, ""))
                 .tip(RadioText.tr(KEY + "refresh.tooltip")));
         songWidgets.add(refreshButton);
@@ -872,7 +872,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         }
         if (button == 0 && nowPlaying != null && !nowPlaying.isBlank()
                 && mouseX >= left + 40 && mouseX <= left + 362
-                && mouseY >= top + 91 && mouseY <= top + 107) {
+                && mouseY >= top + 91 && mouseY <= top + 104) {
             RadioUi.TrackTag tag = RadioUi.parseTrackLabel(nowPlaying);
             getMinecraft().keyboardHandler.setClipboard(tag.title());
             showFeedback(RadioText.tr(KEY + "copied"), false);
@@ -935,7 +935,7 @@ public class RadioTransmitterScreen extends RadioScreenBase {
 
         // Progreso de la pista actual o último error de reproducción (visible en la consola).
         if (!lastError.isEmpty()) {
-            RadioUi.text(g, font, RadioUi.trim(font, lastError, 184), left + 40, top + 112, RadioUi.DANGER);
+            RadioUi.text(g, font, RadioUi.trim(font, lastError, 160), left + 40, top + 112, RadioUi.DANGER);
         } else if (!nowPlaying.isEmpty() && durationSeconds >= 0) {
             String progress = CassetteTapeItem.formatDuration(positionSeconds) + " / "
                     + CassetteTapeItem.formatDuration(durationSeconds);
