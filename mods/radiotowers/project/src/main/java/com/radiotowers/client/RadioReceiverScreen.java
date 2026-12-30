@@ -90,6 +90,7 @@ public class RadioReceiverScreen extends RadioScreenBase {
 
         addRenderableWidget(new VolumeSlider(left + 10, top + 170, 272, 18, volume, value -> {
             volume = value;
+            RadioClientKeybinds.noteVolume(value);
             sendUpdate();
         }));
 

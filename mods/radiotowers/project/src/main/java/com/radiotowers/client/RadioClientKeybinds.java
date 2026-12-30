@@ -84,18 +84,18 @@ public final class RadioClientKeybinds {
     }
 
     private static long sleepDeadlineMs;
+    private static int sleepSetMinutes;
 
     /** Temporizador de apagado (cliente): minutos <= 0 lo cancela. Al vencer desintoniza. */
     public static void setSleepTimer(int minutes) {
+        sleepSetMinutes = Math.max(0, minutes);
         sleepDeadlineMs = minutes <= 0 ? 0 : System.currentTimeMillis() + minutes * 60_000L;
     }
 
-    /** Minutos restantes del temporizador (redondeado hacia arriba); 0 si no hay ninguno. */
+    /** Paso elegido del temporizador (15/30/60); 0 si no hay ninguno o ya vencio. */
     public static int sleepTimerMinutes() {
-        if (sleepDeadlineMs <= 0) return 0;
-        long remaining = sleepDeadlineMs - System.currentTimeMillis();
-        if (remaining <= 0) return 0;
-        return (int) Math.min(240, (remaining + 59_999) / 60_000);
+        if (sleepDeadlineMs <= 0 || System.currentTimeMillis() >= sleepDeadlineMs) return 0;
+        return sleepSetMinutes;
     }
 
     private RadioClientKeybinds() {}
@@ -150,6 +150,7 @@ public final class RadioClientKeybinds {
             if (mc.player == null) return;
             if (sleepDeadlineMs > 0 && System.currentTimeMillis() >= sleepDeadlineMs) {
                 sleepDeadlineMs = 0;
+                sleepSetMinutes = 0;
                 StationStatePayload hud = ClientScreenOpener.lastHudState();
                 boolean wasTuned = hud != null
                         && System.currentTimeMillis() - ClientScreenOpener.lastHudStamp() < 10_000;
@@ -161,7 +162,18 @@ public final class RadioClientKeybinds {
                             RadioText.tr("message.radiotowers.sleep_done"), false);
                 }
             }
-            if (mc.screen != null) return;
+            if (mc.screen != null) {
+                // Descarta las pulsaciones hechas con la pantalla abierta: si no,
+                // quedarian en cola y se dispararian justo al cerrarla.
+                while (OPEN_RADAR.consumeClick()) { }
+                while (OPEN_REQUEST.consumeClick()) { }
+                while (OPEN_REMOTE.consumeClick()) { }
+                while (TOGGLE_MUTE.consumeClick()) { }
+                while (TOGGLE_HUD.consumeClick()) { }
+                while (MOVE_HUD.consumeClick()) { }
+                while (OPEN_PORTABLE_RADIO.consumeClick()) { }
+                return;
+            }
             while (OPEN_RADAR.consumeClick()) {
                 boolean hasRadio = carries(mc.player, ModItems.PORTABLE_RADIO.get())
                         || carries(mc.player, ModItems.DIMENSIONAL_SYNTHESIZER.get());

@@ -757,7 +757,16 @@ public class RadioTransmitterScreen extends RadioScreenBase {
         for (int i = 0; i < SEARCH_ROWS; i++) {
             int idx = searchOffset + i;
             boolean vis = activeTab == Tab.LINK && idx < searchResults.size();
-            if (searchPlayButtons[i] != null) searchPlayButtons[i].visible = vis;
+            if (searchPlayButtons[i] != null) {
+                searchPlayButtons[i].visible = vis;
+                if (vis) {
+                    var found = searchResults.get(idx);
+                    String up = found.uploader() == null ? "" : found.uploader().trim();
+                    String tipText = (found.title() == null || found.title().isBlank() ? found.url() : found.title())
+                            + (up.isEmpty() ? "" : " \u00b7 " + up);
+                    searchPlayButtons[i].tip(Component.literal(tipText));
+                }
+            }
             if (searchNextButtons[i] != null) searchNextButtons[i].visible = vis;
             if (searchAddButtons[i] != null) searchAddButtons[i].visible = vis;
         }
@@ -1105,7 +1114,18 @@ public class RadioTransmitterScreen extends RadioScreenBase {
             }
             int reserved = duration.isEmpty() ? 18 : font.width(duration) + 24;
             String title = entry.title() == null || entry.title().isBlank() ? entry.url() : entry.title();
-            RadioUi.text(g, font, RadioUi.trim(font, title, Math.max(20, width - 29 - reserved)), getX() + 29, getY() + 4, color);
+            String uploader = entry.uploader() == null ? "" : entry.uploader().trim();
+            int titleAvail = Math.max(20, width - 29 - reserved);
+            int uploaderSpace = uploader.isEmpty() ? 0 : Math.min(90, font.width(uploader) + 12);
+            String drawnTitle = RadioUi.trim(font, title, Math.max(20, titleAvail - uploaderSpace));
+            RadioUi.text(g, font, drawnTitle, getX() + 29, getY() + 4, color);
+            if (!uploader.isEmpty()) {
+                int upX = getX() + 29 + font.width(drawnTitle) + 4;
+                int upMax = getX() + 29 + titleAvail - upX;
+                if (upMax >= 12) {
+                    RadioUi.text(g, font, RadioUi.trim(font, "· " + uploader, upMax), upX, getY() + 4, RadioUi.MUTED);
+                }
+            }
             if (!duration.isEmpty()) {
                 RadioUi.textRight(g, font, duration, getX() + width - 4, getY() + 4, RadioUi.MUTED);
             }
