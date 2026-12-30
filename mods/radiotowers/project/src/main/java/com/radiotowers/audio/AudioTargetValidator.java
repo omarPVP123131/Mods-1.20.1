@@ -73,9 +73,10 @@ public final class AudioTargetValidator {
     /**
      * URL canonica de YouTube para resolver y etiquetar: anade https:// a destinos sin
      * esquema (youtube.com/..., youtu.be/..., music.youtube.com/...) y reescribe el host
-     * de YouTube Music (music.youtube.com / www.music.youtube.com) a youtube.com: el ID
-     * del video es el mismo y yt-dlp usa su extractor estandar con los player_client
-     * forzados anti-SABR. El resto de destinos se devuelve intacto.
+     * de YouTube Music (music.youtube.com / www.music.youtube.com) a youtube.com y,
+     * si hay ID de video, devuelve la forma canonica watch?v=ID sin parametros de
+     * lista/radio/tracking: yt-dlp siempre recibe la misma URL simple y estable.
+     * El resto de destinos se devuelve intacto.
      */
     public static String normalizeYouTubeUrl(String input) {
         if (input == null) return "";
@@ -102,11 +103,58 @@ public final class AudioTargetValidator {
         String suffix = colon >= 0 ? hostPort.substring(colon) : "";
         String pureHost = host.toLowerCase(Locale.ROOT);
         while (pureHost.endsWith(".")) pureHost = pureHost.substring(0, pureHost.length() - 1);
+        if (isYouTubeHost(pureHost)) {
+            // Forma canonica estable de un video: watch?v=ID sin lista, radio ni
+            // parametros de tracking, venga de youtube.com, music.youtube.com,
+            // youtu.be o shorts. La URL que ve yt-dlp deja de cambiar con el tiempo.
+            String videoId = youTubeVideoId(target);
+            if (videoId != null) return "https://www.youtube.com/watch?v=" + videoId;
+        }
         if (pureHost.equals("music.youtube.com") || pureHost.equals("www.music.youtube.com")) {
             int hostStart = authStart + (at >= 0 ? at + 1 : 0);
             return target.substring(0, hostStart) + "youtube.com" + suffix + target.substring(authEnd);
         }
         return target;
+    }
+
+    /** ID del video en URLs watch/youtu.be/shorts/embed/live/v (busqueda en minusculas, extraccion del original). */
+    private static String youTubeVideoId(String url) {
+        String lower = url.toLowerCase(Locale.ROOT);
+        String id = null;
+        int shortStart = lower.indexOf("youtu.be/");
+        if (shortStart >= 0) {
+            id = urlSegment(url, shortStart + "youtu.be/".length());
+        } else {
+            int v = lower.indexOf("?v=");
+            if (v < 0) v = lower.indexOf("&v=");
+            if (v >= 0) {
+                id = urlSegment(url, v + 3);
+            } else {
+                for (String marker : new String[]{"/shorts/", "/embed/", "/live/", "/v/"}) {
+                    int at = lower.indexOf(marker);
+                    if (at >= 0) {
+                        id = urlSegment(url, at + marker.length());
+                        break;
+                    }
+                }
+            }
+        }
+        if (id == null || id.length() < 6 || id.length() > 20) return null;
+        for (int i = 0; i < id.length(); i++) {
+            char c = id.charAt(i);
+            if (!Character.isLetterOrDigit(c) && c != '_' && c != '-') return null;
+        }
+        return id;
+    }
+
+    private static String urlSegment(String url, int from) {
+        int end = from;
+        while (end < url.length()) {
+            char c = url.charAt(end);
+            if (c == '&' || c == '?' || c == '#' || c == '/' || c == ' ') break;
+            end++;
+        }
+        return url.substring(from, end);
     }
 
     private static boolean isBareYouTubeTarget(String target) {
