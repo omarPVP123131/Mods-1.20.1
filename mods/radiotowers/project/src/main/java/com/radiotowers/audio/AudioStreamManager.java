@@ -1125,7 +1125,10 @@ public final class AudioStreamManager {
         // descargar (403): se fuerzan clientes con URL directa y, si aun asi viene una SABR, se
         // reintenta con otro orden de clientes antes de rendirse.
         boolean sawSabr = false;
-        for (String clients : new String[]{"web,android,ios", "ios,android,web"}) {
+        String lastFailure = "";
+        String[] clientOrders = {"web,android,ios", "ios,android,web"};
+        for (int attempt = 0; attempt < clientOrders.length; attempt++) {
+            String clients = clientOrders[attempt];
             List<String> command = new ArrayList<>(List.of(ytDlpExecutable, "--no-warnings", "--no-playlist",
                     "--skip-download", "-f", "bestaudio/best", "--retries", "3", "--dump-single-json",
                     "--extractor-args", "youtube:player_client=" + clients));
@@ -1148,7 +1151,12 @@ public final class AudioStreamManager {
                 String outputText = output.join();
                 String errorText = errors.join();
                 if (process.exitValue() != 0) {
-                    throw new IOException("yt-dlp no pudo obtener el audio." + processDiagnostic(errorText));
+                    // "Requested format is not available" y similares dependen del cliente
+                    // (web puede no entregar formatos descargables): se reintenta con el
+                    // siguiente orden antes de rendirse, conservando el diagnostico.
+                    lastFailure = processDiagnostic(errorText);
+                    if (attempt + 1 < clientOrders.length) continue;
+                    throw new IOException("yt-dlp no pudo obtener el audio." + lastFailure);
                 }
                 YtDlpJsonParser.Media media = YtDlpJsonParser.parseSingle(outputText);
                 if (isSabrUrl(media.url())) {
@@ -1185,7 +1193,7 @@ public final class AudioStreamManager {
         }
         throw new IOException(sawSabr
                 ? "yt-dlp devolvió una URL SABR no reproducible (403)."
-                : "yt-dlp no pudo obtener el audio.");
+                : "yt-dlp no pudo obtener el audio." + lastFailure);
     }
 
     /** Marcadores de URL SABR de YouTube (no descargables por ffmpeg: responden 403). */

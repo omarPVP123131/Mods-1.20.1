@@ -39,9 +39,12 @@ public final class CuriosCompat {
             Method inventoryMethod = curiosApi.getMethod("getCuriosInventory", LivingEntity.class);
             Object result = inventoryMethod.invoke(null, player);
             if (!(result instanceof Optional<?> optional) || optional.isEmpty()) return Optional.empty();
-            Class<?> handlerType = Class.forName("top.theillusivec4.curios.api.type.inventory.ICuriosItemHandler");
-            Method findMethod = handlerType.getMethod("findFirstCurio", Item.class);
-            Object found = findMethod.invoke(optional.get(), item);
+            // Sin depender del paquete de ICuriosItemHandler (movido en Curios 9.5):
+            // se busca findFirstCurio sobre la clase real del handler devuelto.
+            Object handler = optional.get();
+            Method findMethod = findMethod(handler.getClass(), "findFirstCurio", Item.class);
+            if (findMethod == null) return Optional.empty();
+            Object found = findMethod.invoke(handler, item);
             if (!(found instanceof Optional<?> foundOptional) || foundOptional.isEmpty()) return Optional.empty();
             Object slotResult = foundOptional.get();
             Method stackMethod = slotResult.getClass().getMethod("stack");
@@ -51,9 +54,31 @@ public final class CuriosCompat {
             return Optional.empty();
         } catch (ReflectiveOperationException | LinkageError e) {
             if (WARNED.compareAndSet(false, true)) {
-                RadioTowersMod.LOGGER.warn("No se pudo consultar la ranura Curios; se omitirá la detección.", e);
+                if (e instanceof ClassNotFoundException) {
+                    // Curios no esta en el pack (o su API cambio de sitio): ausencia
+                    // esperada, un aviso de una linea sin stacktrace en el log.
+                    RadioTowersMod.LOGGER.warn("Curios no disponible en este pack ({}); detección por ranuras omitida.", e.getMessage());
+                } else {
+                    RadioTowersMod.LOGGER.warn("No se pudo consultar la ranura Curios; se omitirá la detección.", e);
+                }
             }
             return Optional.empty();
         }
+    }
+
+    /** Metodo publico por nombre en la clase, sus interfaces o su superclase; null si no esta. */
+    private static Method findMethod(Class<?> type, String name, Class<?>... params) {
+        try {
+            Method m = type.getMethod(name, params);
+            m.setAccessible(true);
+            return m;
+        } catch (NoSuchMethodException ignored) {
+        }
+        for (Class<?> iface : type.getInterfaces()) {
+            Method m = findMethod(iface, name, params);
+            if (m != null) return m;
+        }
+        Class<?> parent = type.getSuperclass();
+        return parent == null ? null : findMethod(parent, name, params);
     }
 }
