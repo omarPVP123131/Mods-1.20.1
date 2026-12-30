@@ -77,6 +77,8 @@ final class VolumeSlider extends AbstractSliderButton {
             int barColor = p == 0 ? RadioUi.DANGER : p >= 70 ? 0xFF285842 : 0xFF4D3E25;
             g.fill(getX() + 1, getY() + 1, getX() + 1 + fillW, getY() + height - 1, barColor);
         }
+        int knobX = Math.min(getX() + 1 + fillW, getX() + width - 3);
+        g.fill(knobX, getY() + 1, knobX + 2, getY() + height - 1, RadioUi.TEXT);
         RadioUi.textCentered(g, Minecraft.getInstance().font, getMessage().getString(),
                 getX() + width / 2, getY() + (height - 8) / 2, p == 0 ? RadioUi.MUTED : RadioUi.TEXT);
     }

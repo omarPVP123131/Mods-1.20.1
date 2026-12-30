@@ -211,13 +211,13 @@ public class RadioTransmitterScreen extends RadioScreenBase {
 
         // Pestañas
         int tabY = top + 150;
-        tabSongsButton = addRenderableWidget(new RadioButton(left + 10, tabY, 88, 18, "", RadioButton.Style.TAB_ACTIVE,
+        tabSongsButton = addRenderableWidget(new RadioButton(left + 10, tabY, 100, 18, "", RadioButton.Style.TAB_ACTIVE,
                 b -> switchTab(Tab.SONGS)));
-        tabQueueButton = addRenderableWidget(new RadioButton(left + 102, tabY, 84, 18, "", RadioButton.Style.TAB_IDLE,
+        tabQueueButton = addRenderableWidget(new RadioButton(left + 114, tabY, 68, 18, "", RadioButton.Style.TAB_IDLE,
                 b -> switchTab(Tab.QUEUE)));
-        tabLinkButton = addRenderableWidget(new RadioButton(left + 190, tabY, 84, 18, RadioText.tr(KEY + "tab.link"), RadioButton.Style.TAB_IDLE,
+        tabLinkButton = addRenderableWidget(new RadioButton(left + 186, tabY, 92, 18, RadioText.tr(KEY + "tab.link"), RadioButton.Style.TAB_IDLE,
                 b -> switchTab(Tab.LINK)));
-        tabRecentButton = addRenderableWidget(new RadioButton(left + 278, tabY, 84, 18, "", RadioButton.Style.TAB_IDLE,
+        tabRecentButton = addRenderableWidget(new RadioButton(left + 282, tabY, 80, 18, "", RadioButton.Style.TAB_IDLE,
                 b -> switchTab(Tab.RECENTS)));
 
         // Pestaña Canciones (biblioteca local completa)
@@ -892,9 +892,13 @@ public class RadioTransmitterScreen extends RadioScreenBase {
                     : RadioText.str(KEY + "remote.remote"));
             int badgeColor = link == StationStatePayload.Link.DIMENSIONAL ? 0xFF391F54 : 0xFF19364A;
             int fgColor = link == StationStatePayload.Link.DIMENSIONAL ? RadioUi.DIMENSIONAL : RadioUi.CYAN;
-            int badgeX = Math.max(left + 176, statusX - font.width(remoteTag) - 72);
-            remoteTag = RadioUi.trim(font, remoteTag, Math.max(24, statusX - 56 - badgeX - 8));
-            RadioUi.badge(g, font, badgeX, top + 6, remoteTag, badgeColor, fgColor);
+            int badgeX = Math.max(left + 10 + font.width(getTitle().getString()) + 6,
+                    statusX - font.width(remoteTag) - 72);
+            int badgeAvail = statusX - 56 - badgeX - 8;
+            if (badgeAvail >= 40) {
+                remoteTag = RadioUi.trim(font, remoteTag, badgeAvail);
+                RadioUi.badge(g, font, badgeX, top + 6, remoteTag, badgeColor, fgColor);
+            }
         }
         RadioUi.textRight(g, font, RadioText.str(KEY + (powered ? "on_air" : "off_air")), statusX, top + 8,
                 powered ? RadioUi.GOOD : RadioUi.MUTED);

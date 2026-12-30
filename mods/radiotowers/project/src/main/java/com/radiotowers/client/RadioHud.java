@@ -94,7 +94,7 @@ public final class RadioHud {
             var font = mc.font;
             int sw = mc.getWindow().getGuiScaledWidth();
             int sh = mc.getWindow().getGuiScaledHeight();
-            int panelW = 214;
+            int panelW = 240;
             int panelH = 40;
             int[] origin = cardOrigin(sw, sh);
             int x = origin[0];
@@ -108,8 +108,8 @@ public final class RadioHud {
 
             String freq = String.format(Locale.ROOT, "%.1f", state.frequency());
             int chipW = font.width(freq) + 10;
-            g.fill(x + 6, y + 5, x + 6 + chipW, y + 16, 0xFF3A2A12);
-            g.drawString(font, freq, x + 11, y + 6, 0xFFFFB454);
+            g.fill(x + 6, y + 5, x + 6 + chipW, y + 16, state.powered() ? 0xFF3A2A12 : 0xFF232B36);
+            g.drawString(font, freq, x + 11, y + 6, state.powered() ? 0xFFFFB454 : 0xFF8FA3B8);
 
             int linkColor = switch (state.link()) {
                 case DIMENSIONAL -> RadioUi.DIMENSIONAL;
@@ -137,7 +137,7 @@ public final class RadioHud {
                     ? state.current() : stationShown;
             String current = RadioUi.trim(font, currentSrc == null ? "" : currentSrc,
                     Math.max(20, x + panelW - rightReserve - titleX));
-            g.drawString(font, current, titleX, y + 6, 0xFFE8EEF4);
+            g.drawString(font, current, titleX, y + 6, state.powered() ? 0xFFE8EEF4 : 0xFF8FA3B8);
 
             if (showVolume) {
                 g.drawString(font, volText, x + panelW - 26 - font.width(volText), y + 6, 0xFF8FA3B8);
@@ -181,7 +181,7 @@ public final class RadioHud {
         /** Esquina elegida de la tarjetita (ver tecla J): {x, y} de su esquina superior izquierda. */
         private static int[] cardOrigin(int sw, int sh) {
             int pos = ClientStationAliases.hudPos();
-            int x = (pos == 1 || pos == 3) ? 8 : sw - 214 - 8;
+            int x = (pos == 1 || pos == 3) ? 8 : sw - 240 - 8;
             int y = pos >= 2 ? 8 : sh - 70;
             return new int[]{x, y};
         }
@@ -205,7 +205,7 @@ public final class RadioHud {
                     ? mc.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getWidth() : 0;
             double my = window.getHeight() > 0
                     ? mc.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getHeight() : 0;
-            if (mx < origin[0] || mx > origin[0] + 214 || my < origin[1] || my > origin[1] + 40) return;
+            if (mx < origin[0] || mx > origin[0] + 240 || my < origin[1] || my > origin[1] + 40) return;
             if (event.getButton() == 1) {
                 RadioClientKeybinds.toggleMute();
             } else if (event.getButton() == 0) {
@@ -246,7 +246,7 @@ public final class RadioHud {
             int y = origin[1];
             double mx = event.getMouseX();
             double my = event.getMouseY();
-            if (mx < x || mx > x + 214 || my < y || my > y + 40) return;
+            if (mx < x || mx > x + 240 || my < y || my > y + 40) return;
             int delta = (int) Math.signum(event.getScrollDeltaY());
             if (delta == 0) return;
             int volume = Math.max(0, Math.min(100, state.volume() + delta * 5));

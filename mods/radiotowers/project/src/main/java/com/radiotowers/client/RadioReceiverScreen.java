@@ -100,14 +100,14 @@ public class RadioReceiverScreen extends RadioScreenBase {
         }));
         refreshPower();
 
-        aliasInput = addRenderableWidget(new EditBox(font, left + 10, top + 214, 168, 18,
+        aliasInput = addRenderableWidget(new EditBox(font, left + 10, top + 214, 150, 18,
                 RadioText.tr(KEY + "alias_hint")));
         aliasInput.setHint(RadioText.tr(KEY + "alias_hint"));
         String existingAlias = ClientStationAliases.get(frequency);
         aliasInput.setValue(existingAlias == null ? "" : existingAlias);
         aliasInput.setMaxLength(32);
         this.sleepMinutes = RadioClientKeybinds.sleepTimerMinutes();
-        sleepButton = addRenderableWidget(new RadioButton(left + 184, top + 214, 98, 18, sleepLabel(), RadioButton.Style.NORMAL, b -> {
+        sleepButton = addRenderableWidget(new RadioButton(left + 166, top + 214, 116, 18, sleepLabel(), RadioButton.Style.NORMAL, b -> {
             int[] steps = {0, 15, 30, 60};
             int next = steps[0];
             for (int i = 0; i < steps.length; i++) {

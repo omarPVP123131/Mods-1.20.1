@@ -20,7 +20,7 @@ public class RadioManualScreen extends RadioScreenBase {
     }
 
     private RadioManualScreen(String pageKey) {
-        super(RadioText.tr(KEY + "title"), 320, 208);
+        super(RadioText.tr(KEY + "title"), 320, 236);
         this.pageKey = pageKey;
     }
 
@@ -29,9 +29,9 @@ public class RadioManualScreen extends RadioScreenBase {
         super.init();
         addRenderableWidget(new RadioButton(left + panelW - 60, top + 3, 52, 16, RadioText.tr(KEY + "close"),
                 RadioButton.Style.NORMAL, b -> onClose()));
-        previous = addRenderableWidget(new RadioButton(left + 10, top + 180, 80, 18, RadioText.tr(KEY + "previous"),
+        previous = addRenderableWidget(new RadioButton(left + 10, top + 208, 80, 18, RadioText.tr(KEY + "previous"),
                 RadioButton.Style.NORMAL, b -> turn(-1)));
-        next = addRenderableWidget(new RadioButton(left + panelW - 90, top + 180, 80, 18, RadioText.tr(KEY + "next"),
+        next = addRenderableWidget(new RadioButton(left + panelW - 90, top + 208, 80, 18, RadioText.tr(KEY + "next"),
                 RadioButton.Style.NORMAL, b -> turn(1)));
         turn(0);
     }
@@ -67,10 +67,11 @@ public class RadioManualScreen extends RadioScreenBase {
         Component body = RadioText.tr(pageKey + "page." + number + ".body");
         int y = top + 52;
         for (var line : font.split(body, panelW - 28)) {
+            if (y + 12 > top + panelH - 28) break;
             g.drawString(font, line, left + 14, y, RadioUi.TEXT, false);
             y += 12;
         }
 
-        RadioUi.textCentered(g, font, (page + 1) + " / " + PAGE_COUNT, left + panelW / 2, top + 186, RadioUi.MUTED);
+        RadioUi.textCentered(g, font, (page + 1) + " / " + PAGE_COUNT, left + panelW / 2, top + 214, RadioUi.MUTED);
     }
 }
